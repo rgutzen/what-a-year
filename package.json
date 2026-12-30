@@ -1,0 +1,17 @@
+{
+  "name": "what-a-year",
+  "version": "1.0.0",
+  "private": true,
+  "description": "A New Year's Eve ritual shaped like a pub quiz. Static site, no build step; node is only for tests.",
+  "type": "module",
+  "scripts": {
+    "test": "node test/e2e-core.mjs",
+    "test:local": "node test/e2e-core.mjs --local",
+    "serve": "node test/lib.mjs --serve"
+  },
+  "devDependencies": {
+    "aedes": "^2.2.1",
+    "playwright-core": "^1.66.1",
+    "ws": "^8.23.4"
+  }
+}

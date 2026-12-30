@@ -1,0 +1,40 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="theme-color" content="#0b0a10">
+<title>What a Year</title>
+<style>
+  /* Skeleton styles only; css/phone.css (item 2b) overrides them. */
+  :root { color-scheme: dark; --bg: #0b0a10; --ink: #efe4cf; --accent: #e0673c; }
+  html, body { margin: 0; background: var(--bg); color: var(--ink); font: 18px/1.4 Georgia, 'Iowan Old Style', serif; }
+  #app { min-height: 100dvh; display: flex; flex-direction: column; }
+  header { display: flex; justify-content: space-between; padding: .5rem 1rem; font-size: .8rem; opacity: .7; }
+  #main { flex: 1; padding: 1rem; display: flex; flex-direction: column; justify-content: center; }
+  #overlay { position: fixed; inset: 0; background: #000c; display: flex; align-items: center; justify-content: center; padding: 1rem; z-index: 10; }
+  #overlay[hidden] { display: none; }
+  .dialog { background: #ddd; color: #111; font-family: system-ui, sans-serif; padding: 1rem; border-radius: 6px; max-width: 22rem; }
+  button, input, textarea, select { font: inherit; padding: .7rem; margin: .25rem 0; border-radius: 8px; border: 1px solid #555; background: #1b1922; color: var(--ink); width: 100%; box-sizing: border-box; }
+  button { min-height: 3rem; }
+  button.primary, button[type=submit] { background: var(--accent); color: #111; border: 0; }
+  .waiting { text-align: center; font-style: italic; opacity: .8; }
+  .tap .big { min-height: 40dvh; font-size: 2rem; }
+  #conductor { border-bottom: 1px solid #444; padding: .5rem 1rem; font-family: system-ui, sans-serif; font-size: .9rem; }
+  #conductor[hidden] { display: none; }
+  .cond .row { display: flex; gap: .4rem; }
+  .cond .alert { background: #5a1020; padding: .5rem; border-radius: 6px; }
+  .cond .label { font-weight: bold; margin: .2rem 0; }
+</style>
+<link rel="stylesheet" href="css/phone.css">
+</head>
+<body>
+<div id="app">
+  <div id="conductor" hidden></div>
+  <header><span id="seg"></span><span id="status"></span></header>
+  <main id="main"></main>
+  <div id="overlay" hidden></div>
+</div>
+<script type="module" src="js/play.js"></script>
+</body>
+</html>

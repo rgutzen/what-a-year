@@ -1,0 +1,32 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>What a Year · host</title>
+<style>
+  /* Skeleton styles only; css/host.css (item 2f) overrides them. */
+  :root { color-scheme: dark; --bg: #0b0a10; --ink: #efe4cf; }
+  html, body { margin: 0; height: 100%; background: var(--bg); color: var(--ink); font: 2.2vw/1.35 Georgia, 'Iowan Old Style', serif; overflow: hidden; }
+  #stage { position: fixed; inset: 0; }
+  .stub-stage .slide { padding: 4vw 6vw; }
+  .stub-stage .arch { font: .6em system-ui, sans-serif; opacity: .4; }
+  .stub-stage h1 { font-size: 3em; margin: .2em 0; }
+  .stub-stage .qr { width: 32vh; height: 32vh; background: #fff; padding: 1vh; }
+  .stub-stage .counter { position: fixed; right: 2vw; bottom: 2vh; font-size: .6em; opacity: .6; }
+  .sysdialog { position: fixed; top: 30%; left: 35%; background: #ddd; color: #111; font: 1rem system-ui, sans-serif; padding: 1rem; transform: rotate(-2deg); }
+  #settings { position: fixed; top: 0; right: 0; z-index: 100; font: 14px system-ui, sans-serif; }
+  #settings .toggle { opacity: .15; background: none; border: 0; color: var(--ink); font-size: 22px; cursor: pointer; }
+  #settings .toggle:hover { opacity: 1; }
+  #settings .body { display: none; background: #1b1922ee; padding: 1rem; width: 22rem; max-height: 90vh; overflow: auto; }
+  #settings.open .body { display: block; }
+  #settings .qr.small { width: 12rem; height: 12rem; background: #fff; padding: .4rem; }
+</style>
+<link rel="stylesheet" href="css/host.css">
+</head>
+<body>
+<div id="stage"></div>
+<div id="settings"><button class="toggle" title="settings">⚙</button><div class="body"></div></div>
+<script type="module" src="js/host.js"></script>
+</body>
+</html>
