@@ -1,0 +1,228 @@
+/* host.css — the TV (item 2f). Port of mockup/engine.css and mockup/reservoir.html.
+   One weirdness variable, --w (0..1), set per slide by js/stage/index.js, drives every layer:
+   plasma, wheel, headline wobble, mirrored subtitle, scrim, dialog tilt, the counter's insistence.
+   The slide is a fixed 1280×720 frame scaled to the screen (.way-fit), so layouts are in px. */
+
+:root {
+  --night: #120b1f; --soot: #1d1530; --bone: #efe4cf; --ochre: #d9a441; --earth: #b8432f;
+  --magenta: #ff3fa4; --teal: #2de2c4;
+  --display: "Iowan Old Style", "Palatino Linotype", Palatino, P052, "Book Antiqua", Georgia, serif;
+  --body: system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
+  --turn: cubic-bezier(0.65, 0, 0.35, 1);   /* slide motion */
+  --land: cubic-bezier(0.05, 0.7, 0.1, 1);  /* arrivals: decelerate */
+  --exit: cubic-bezier(0.3, 0, 1, 1);       /* departures: accelerate */
+}
+
+/* ---------- frame ---------- */
+html, body { background: #07040d; }
+.way-root { position: fixed; inset: 0; overflow: hidden; background: #07040d; color: var(--bone); font: 16px/1.35 var(--body); }
+.way-root * { box-sizing: border-box; }
+.way-root h1, .way-root h2, .way-root h3, .way-root p { margin: 0; }
+.way-defs { position: absolute; }
+.way-fit { position: absolute; left: 0; top: 0; width: 1280px; height: 720px; transform-origin: 0 0; }
+.way-stage { --w: 0; width: 1280px; height: 720px; position: relative; overflow: hidden; background: var(--night); }
+.way-stage > .plasma { position: absolute; inset: 0; width: 100%; height: 100%; filter: blur(6px) saturate(calc(1 + .4 * var(--w)));
+  opacity: calc(.12 + .88 * var(--w)); transition: opacity 1.2s; }
+.wheelbox { position: absolute; left: 50%; top: 50%; width: 1100px; height: 1100px; transform: translate(-50%, -50%);
+  opacity: calc(.75 - .35 * var(--w)); transition: opacity 1s; }
+.wheelbox svg { width: 100%; height: 100%; overflow: visible; }
+.wheel .orbit, .wheel .moons, .wheel .wheel-turn { transform-origin: 500px 500px; }
+.wheel .moons { transition: transform 1.2s var(--turn); }
+.wheel .wheel-turn { transition: transform 2.4s var(--turn); }
+.wheel .truth { animation: arrive 1.2s var(--land) both; }
+.breath { animation: breath 10s ease-in-out infinite; }   /* 6 breaths per minute */
+.cam, .history, .now, .fx, .dlg-layer { position: absolute; inset: 0; }
+.cam { transform-origin: 4% 96%; }
+.fx { pointer-events: none; z-index: 30; overflow: hidden; }
+.dlg-layer { z-index: 40; pointer-events: none; }
+.dlg-layer > * { pointer-events: auto; }
+.history { transition: opacity .8s; }
+.mode-wheel .history { opacity: 0; }
+.mode-droste .wheelbox { opacity: 0 !important; }
+.scrim { position: absolute; inset: 0; pointer-events: none;
+  background: radial-gradient(ellipse 58% 46% at 50% 50%, rgba(10,6,18,calc(.35 + .5 * var(--w))), transparent 78%); }
+.w-high .scrim { background: radial-gradient(ellipse 62% 52% at 50% 50%, rgba(10,6,18,calc(.35 + .55 * var(--w))), rgba(10,6,18,.25) 82%); }
+
+/* In droste mode time has stopped: nothing turns, not even a sigil's ring or the prophecy's planet. */
+.mode-droste .sigil-ring, .mode-droste .prophecy-planet, .mode-droste .spin30 { animation-play-state: paused !important; }
+
+/* ---------- Droste history: earlier slides inside the present, smaller and tilted ---------- */
+.past { position: absolute; inset: 0; scale: .45; transform-origin: 4% 96%; border: 2px solid rgba(239,228,207,.3); border-radius: 14px;
+  background: rgba(18,11,31,.25); }
+.past > .slide { opacity: .5; filter: blur(1px) saturate(.8); }
+.past.pin { border-color: rgba(217,164,65,.55); }
+.past > .when { position: absolute; top: 10px; left: 18px; font: italic 22px var(--display); color: var(--ochre); z-index: 9; }
+.slide { position: absolute; inset: 0; }
+.still, .still * { animation: none !important; transition: none !important; }
+.updated .late, .updated .arr, .updated .ans, .updated .card .in, .updated .note { animation: none !important; }
+.updated .card .face p, .still .card .face p { opacity: 1; }
+
+/* ---------- transitions' props ---------- */
+.eclipse { position: absolute; left: -260px; top: -540px; width: 1800px; height: 1800px; border-radius: 50%;
+  background: radial-gradient(circle closest-side, #07040d 93%, #1d1530 98%, transparent 100%);
+  box-shadow: 0 0 90px 30px rgba(217,164,65,.35), inset 0 0 60px rgba(255,63,164,.25); }
+.corona { position: absolute; left: 50%; top: 50%; width: 380px; height: 380px; translate: -50% -50%; border-radius: 50%; background: #07040d;
+  box-shadow: 0 0 0 3px rgba(239,228,207,.8), 0 0 40px 12px rgba(217,164,65,.7), 0 0 120px 40px rgba(255,63,164,.3); z-index: 31; }
+.wave { position: absolute; left: 50%; top: 50%; translate: -50% -50%; border-radius: 50%; border: 2px solid var(--ochre); box-shadow: 0 0 30px rgba(217,164,65,.5); }
+
+/* ---------- type ---------- */
+.center { position: absolute; inset: 0; display: grid; place-items: center; text-align: center; padding: 0 150px; }
+.center.top { place-items: start center; padding-top: 96px; }
+.center.bottom { place-items: end center; padding-bottom: 60px; }
+.kicker { font: italic 24px/1.35 var(--display); color: var(--ochre); margin-bottom: 14px; }
+.slide h1, .slide h2 { font-family: var(--display); font-weight: 700; line-height: 1.08; filter: url(#way-wobble); }
+.slide h1 { font-size: 84px; letter-spacing: .02em; }
+.slide h2 { font-size: 50px; }
+.w-high .slide h1:not(.sheen), .w-high .slide h2:not(.sheen) { text-shadow: 0 2px 22px rgba(10,6,18,.85), 0 0 4px rgba(10,6,18,.6); }
+.w-high .kicker { text-shadow: 0 1px 12px rgba(10,6,18,.9); }
+.sheen { background: linear-gradient(90deg, var(--bone) 0%, var(--bone) 30%, var(--teal), var(--magenta), var(--ochre), var(--bone) 70%);
+  background-size: 300% 100%; -webkit-background-clip: text; background-clip: text; color: transparent; animation: sheen 14s linear infinite; }
+.mirror { display: block; transform: scaleX(-1); font: 30px var(--display); margin-top: 12px; opacity: calc((var(--w) - .5) * .7); }
+.label { position: absolute; top: 24px; left: 28px; right: 200px; font: 600 18px var(--display); letter-spacing: .3em; opacity: .8; z-index: 8; text-transform: uppercase;
+  white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+/* The lying counter: quiet at first, more insistent as w rises. */
+.meta { position: absolute; right: 26px; bottom: 20px; text-align: right; max-width: 620px; z-index: 8; color: var(--ochre); line-height: 1.5;
+  font: italic calc(17px + 5px * var(--w)) var(--display); opacity: calc(.6 + .4 * var(--w)); }
+.w-high .now .meta { animation: insist 9s ease-in-out infinite; }
+.dim { opacity: .6; }
+.tnum { font-variant-numeric: tabular-nums lining-nums; }
+
+/* ---------- sigils on stage ---------- */
+.sigil { width: 100%; height: 100%; overflow: visible; }
+.sigil-ring { transform-origin: 100px 100px; animation: spin calc(80s - 50s * var(--w)) linear infinite; }
+.drawon { stroke-dasharray: 1; stroke-dashoffset: 1; animation: drawon 1.6s var(--land) forwards; animation-delay: inherit; }
+.drawdot { animation: fadein .4s 1.2s both; }
+.sg { position: absolute; translate: -50% -50%; transition: left 1.6s var(--turn), top 1.6s var(--turn), width 1s, height 1s; }
+.sg > svg { position: relative; z-index: 1; }
+.sg small { position: absolute; top: 100%; left: 50%; translate: -50% 4px; white-space: nowrap; font-size: 13px; opacity: .85; }
+.sg.arrive { animation: arrive 700ms var(--land) both; }
+.sg.arrive .drawon { animation-delay: inherit; }
+/* Seals: a red-earth wax disc forms under the sigil. */
+.sg.seal::before { content: ''; position: absolute; inset: -4px; border-radius: 50%; background: radial-gradient(circle at 40% 35%, #d9584a, #8e2a1f 70%);
+  box-shadow: 0 3px 0 #5a1810, 0 0 18px rgba(184,67,47,.5); animation: wax 900ms var(--land) both; animation-delay: inherit; }
+.sg.seal .sigil g { stroke: #f3c6a0 !important; }
+.sg.seal .sigil circle[fill]:not([fill="none"]) { fill: #f3c6a0; }
+/* The prophecy's planet: a small body orbiting the prophesied sigil, all evening (DESIGN §4.7). */
+.prophecy-planet { position: absolute; inset: -22%; border-radius: 50%; border: 1px dashed rgba(45,226,196,.45); animation: spin 9s linear infinite; z-index: 2; pointer-events: none; }
+.prophecy-planet b { position: absolute; left: 50%; top: -5px; width: 10px; height: 10px; margin-left: -5px; border-radius: 50%; background: var(--teal); box-shadow: 0 0 10px var(--teal); }
+
+/* ---------- archetypes ---------- */
+.qr { width: 172px; height: 172px; margin: 26px auto 0; padding: 8px; background: var(--bone); border-radius: 8px; box-shadow: 0 0 0 3px rgba(217,164,65,.5), 0 10px 40px rgba(0,0,0,.5); }
+.qr svg { display: block; width: 100%; height: 100%; }
+.round-num { width: 260px; height: 260px; margin: 0 auto 10px; }
+.round-num svg { width: 100%; height: 100%; }
+.spin30 { transform-origin: 100px 100px; animation: spin 30s linear infinite; }
+.orbit-timer { position: absolute; right: 40px; top: 40px; width: 110px; height: 110px; z-index: 8; }
+.orbit-timer .hand { transform-origin: 50px 50px; transition: transform .25s linear; }
+.orbit-timer.done { opacity: .35; transition: opacity 1s; }
+.count { position: absolute; right: 44px; top: 158px; width: 120px; text-align: center; font: italic 22px var(--display); color: var(--ochre); z-index: 8; }
+.spiral { position: absolute; inset: 0; width: 100%; height: 100%; }
+.spiral .arr { animation: arrive .7s var(--land) both; transform-box: fill-box; transform-origin: center; }
+.spiral .ans { animation: arrive .9s var(--land) both; transform-box: fill-box; transform-origin: center; }
+.closest { position: absolute; right: 60px; top: 110px; font: 22px/1.7 var(--display); text-align: right; z-index: 8; }
+.closest .first b { color: var(--ochre); }
+.pair { display: grid; grid-template-columns: 1fr 1fr; gap: 0; width: 1040px; margin: 0 auto; }
+.pair > div { padding: 40px 36px; font: 36px/1.25 var(--display); text-align: left; }
+.pair > div:first-child { border-right: 2px dashed var(--magenta); text-align: right; }
+.pair.same > div:first-child { border-right: 2px solid var(--ochre); }
+.pair em { display: block; font-size: 20px; color: var(--ochre); margin-bottom: 10px; }
+.sentence { margin-top: 6px; }
+.gallery { position: absolute; inset: 0; }
+.ghost { position: absolute; translate: -50% -50%; border-radius: 50%; background: rgba(7,4,13,.6); border: 2px solid #4a3a6a; transition: opacity .6s; }
+.ghost img, .ghost .blank { position: absolute; inset: 6%; width: 88%; height: 88%; border-radius: 50%; object-fit: contain; display: block; }
+.ghost .blank { border: 2px dashed rgba(239,228,207,.25); }
+.ghost b { position: absolute; top: -8px; left: -8px; width: 36px; height: 36px; border-radius: 50%; background: var(--ochre); color: var(--night); display: grid; place-items: center; font: 700 20px var(--display); z-index: 2; }
+.ghost small { position: absolute; top: 100%; left: 50%; translate: -50% 6px; white-space: nowrap; font: italic 18px var(--display); color: var(--ochre); }
+.ghost.dimmed { opacity: .3; }
+.ghost.focus { z-index: 6; border-color: var(--ochre); box-shadow: 0 0 60px rgba(217,164,65,.35); animation: arrive .9s var(--land) both; }
+.ghost.focus b { width: 56px; height: 56px; font-size: 30px; }
+.guess-marks { position: absolute; left: 28px; bottom: 22px; font: 15px/1.5 var(--body); opacity: .8; z-index: 8; display: flex; flex-wrap: wrap; gap: 4px 14px; max-width: 640px; }
+.guess-marks span { color: var(--bone); }
+.answer.late, .decree.late { animation: rise 1.2s var(--land) 1.4s both; }
+.options { display: flex; gap: 22px; justify-content: center; align-items: flex-end; margin-top: 26px; height: 250px; }
+.opt { width: 160px; display: flex; flex-direction: column-reverse; align-items: center; gap: 4px; }
+.opt span { font: 20px/1.2 var(--display); margin-top: 10px; }
+.opt .stack { display: flex; flex-wrap: wrap-reverse; justify-content: center; gap: 6px; width: 150px; }
+.opt .stack i { width: 40px; height: 40px; display: block; }
+.opt .stack i.arrive { animation: arrive 700ms var(--land) both; }
+.opt.win span { color: var(--teal); }
+.decree { margin-top: 20px; font-size: 40px !important; }
+.labels { display: flex; flex-wrap: wrap; gap: 20px 24px; justify-content: center; margin: 20px auto 0; max-width: 1120px; }
+.labelcard { background: var(--bone); color: var(--soot); padding: 16px 18px; text-align: left; font: 17px/1.35 var(--body); box-shadow: 0 10px 30px rgba(0,0,0,.5); animation: arrive .7s var(--land) both; }
+.labelcard small { display: block; font-size: .72em; opacity: .65; margin-bottom: 6px; }
+.labelcard b { font-family: var(--display); }
+.labelcard em { display: block; margin-top: 8px; color: var(--magenta); font-style: normal; letter-spacing: .1em; font-size: .8em; }
+.labelcard small.by { margin: 6px 0 0; text-align: right; font-style: italic; }
+.labelcard.win { box-shadow: 0 0 0 4px var(--teal), 0 10px 30px rgba(0,0,0,.5); }
+.cards { display: flex; gap: 28px; justify-content: center; margin-top: 26px; }
+.card { width: 300px; height: 460px; perspective: 1200px; }
+.card .in { position: relative; width: 100%; height: 100%; transform-style: preserve-3d; animation: flip 1.6s var(--turn) 1.2s both; }
+.card.echoed .in { animation-delay: 2.8s; }
+.card .face, .card .back { position: absolute; inset: 0; border-radius: 18px; backface-visibility: hidden; border: 3px solid var(--ochre); overflow: hidden; }
+.card .back { transform: rotateY(180deg); background: repeating-radial-gradient(circle, #2a1740 0 10px, #120b1f 10px 20px); display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 14px; }
+.card .back .thumb { width: 250px; height: 141px; position: relative; overflow: hidden; border: 2px solid rgba(239,228,207,.5); border-radius: 8px; background: var(--night); box-shadow: 0 0 30px rgba(45,226,196,.25); }
+.card .back .thumb-in { position: absolute; left: 0; top: 0; width: 1280px; height: 720px; transform: scale(.1953); transform-origin: 0 0; }
+.card .back span { font: italic 18px var(--display); color: var(--ochre); background: rgba(18,11,31,.8); padding: 2px 10px; border-radius: 6px; }
+.card .face { background: linear-gradient(#1d1530, #120b1f); padding: 22px; display: flex; flex-direction: column; align-items: center; }
+.card .face .art { width: 190px; height: 190px; margin: 6px 0 14px; }
+.card .face h3 { font: 700 26px var(--display); color: var(--ochre); }
+.card .face p { font: italic 21px/1.3 var(--display); margin-top: 12px; opacity: 0; animation: fadein 1s 3.2s forwards; }
+.card.echoed .face p { animation-delay: 4.6s; }
+.axis { position: absolute; left: 140px; right: 140px; height: 2px; background: rgba(239,228,207,.4); }
+.axis.ghosted { opacity: .35; filter: blur(.6px); }
+.axis i { position: absolute; width: 14px; height: 14px; border-radius: 50%; translate: -50% -50%; top: 1px; }
+.axis i.arr { animation: arrive .7s var(--land) both; }
+.axis i.sixty { width: 4px; height: 40px; border-radius: 2px; background: var(--bone); }
+.axis i.median { width: 12px; height: 12px; border-radius: 2px; rotate: 45deg; background: none; border: 2px solid var(--teal); top: -16px; }
+.axis span { position: absolute; top: 14px; translate: -50% 0; font-size: 14px; opacity: .7; white-space: nowrap; }
+.echo-text { top: 470px; place-items: start center; }
+.echo-text h2 { font-size: 38px; }
+.steadiest { margin-top: 6px; font-size: 20px; }
+.big2027 { font: 700 220px/1 var(--display); letter-spacing: .05em; }
+.truths { max-width: 1000px; margin: 10px auto 0; }
+.note { position: absolute; translate: -50% -50%; width: 260px; display: flex; gap: 10px; align-items: flex-start; font: italic 19px/1.3 var(--display); color: var(--bone);
+  background: rgba(18,11,31,.6); border-radius: 10px; padding: 8px 10px; animation: note 1.4s var(--land) both; }
+.note i { flex: 0 0 36px; height: 36px; display: block; }
+.sysdlg.static { position: relative; margin: 0 auto; width: 420px; transform: rotate(-1.5deg); font-size: 20px; text-align: left; animation: pop 600ms var(--land) both; }
+
+/* ---------- the System dialog (the ghost of 2026) ---------- */
+.sysdlg { position: absolute; width: 360px; background: var(--bone); color: var(--soot); border-radius: 10px; overflow: hidden;
+  box-shadow: 0 12px 40px rgba(0,0,0,.6); font: 16px/1.35 var(--body); transform: rotate(var(--tilt, 2deg)); }
+.sysdlg .bar { display: flex; align-items: center; justify-content: space-between; padding: 8px 14px; background: #e2d6bf; border-bottom: 1px solid rgba(29,21,48,.15); }
+.sysdlg .bar span { font-weight: 700; font-size: 15px; letter-spacing: .01em; }
+.sysdlg .bar i { width: 46px; height: 10px; background: radial-gradient(circle at 5px 5px, #b9ad96 4px, transparent 5px) 0 0 / 16px 10px repeat-x; }
+.sysdlg .lines { padding: 12px 16px 0; }
+.sysdlg .extra { margin-top: 8px; font-style: italic; }
+.sysdlg .row { display: flex; gap: 8px; justify-content: flex-end; padding: 12px 16px 14px; }
+.sysdlg .row span, .sysdlg .row button { padding: 6px 14px; border-radius: 6px; background: var(--soot); color: var(--bone); font: 14px var(--body); border: 0; cursor: default; }
+.sysdlg .foot { padding: 0 16px 12px; font-size: 13px; font-style: italic; opacity: .7; text-align: right; }
+.sysdlg .countdown { height: 3px; background: rgba(29,21,48,.12); }
+.sysdlg .countdown i { display: block; height: 100%; background: var(--earth); transform-origin: 0 50%; }
+.sysdlg[data-state="ghost"] { box-shadow: 0 12px 40px rgba(0,0,0,.6), 0 0 40px rgba(184,67,47,.35); }
+.sysdlg[data-state="ghost"] .bar { background: linear-gradient(90deg, var(--earth), #7e2419); color: var(--bone); }
+.sysdlg[data-state="ghost"] .bar span { letter-spacing: .12em; font-variant-numeric: lining-nums; }
+.sysdlg[data-state="ghost"] .bar i { background-image: radial-gradient(circle at 5px 5px, rgba(239,228,207,.5) 4px, transparent 5px); }
+.sysdlg[data-state="hung"] { filter: grayscale(.7) contrast(.85); cursor: progress; }
+.sysdlg[data-state="hung"] .bar { background: #d8d4cc; color: #6d6878; }
+.sysdlg[data-state="hung"]::after { content: ''; position: absolute; inset: 34px 0 0; background: rgba(255,255,255,.42); pointer-events: none; }
+.sysdlg.flicker .bar { background: linear-gradient(90deg, var(--earth), #7e2419); color: var(--bone); }
+
+/* ---------- keyframes ---------- */
+@keyframes spin { to { transform: rotate(360deg); } }
+@keyframes breath { 0%, 100% { opacity: .25; } 50% { opacity: .8; } }
+@keyframes drawon { to { stroke-dashoffset: 0; } }
+@keyframes arrive { from { opacity: 0; scale: .4; } }
+@keyframes fadein { from { opacity: 0; } to { opacity: 1; } }
+@keyframes rise { from { opacity: 0; translate: 0 18px; } }
+@keyframes note { from { opacity: 0; scale: .8; } }
+@keyframes wax { from { opacity: 0; scale: .3; } }
+@keyframes sheen { to { background-position: 300% 0; } }
+@keyframes flip { from { transform: rotateY(180deg); } }
+@keyframes pop { from { opacity: 0; translate: 0 -12px; scale: .96; } }
+@keyframes insist { 0%, 100% { letter-spacing: 0; } 50% { letter-spacing: .035em; } }
+
+@media (prefers-reduced-motion: reduce) {
+  .way-root *, .way-root *::before, .way-root *::after { animation: none !important; transition: none !important; }
+  .way-root .drawon { stroke-dashoffset: 0; }
+  .way-root .card .face p { opacity: 1; }
+}
