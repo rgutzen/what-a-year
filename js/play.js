@@ -4,6 +4,7 @@
 
 import { parseFragment, phoneTransport } from './transport.js';
 import { phoneMidnight } from './midnight.js';
+import { dayToDate } from './state.js';
 
 export const INPUT_KINDS = ['join', 'number', 'yesno', 'text', 'longtext', 'choice', 'draw', 'vote-players', 'vote-entries',
   'group-choice', 'guess-author', 'timed-tap', 'ask', 'midnight'];
@@ -196,7 +197,7 @@ function waiting() {
 function drawStatus() {
   const st = transport?.stats();
   const day = pub?.scores?.[pid];
-  $('#status').textContent = `${st?.connected ? '●' : '○'} ${day != null ? `you are on day ${day}` : ''}`;
+  $('#status').textContent = `${st?.connected ? '●' : '○'} ${day != null ? `you are on ${dayToDate(day)}` : ''}`;
   if (!mounted.main && pub) $('#main').replaceChildren(waiting());
 }
 

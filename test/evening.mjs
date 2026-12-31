@@ -7,14 +7,17 @@
 // a few items. The room keeps "What year was this?" in the first fork and Consensus in the second, so
 // the evening plays one drop each and the C2 rewind (H9f). Then both clocks jump to 00:00.
 
+import fs from 'node:fs';
 import { startServer, relayFor, launch, openHost, openPhone, until, checker, newSink, sleep } from './lib.mjs';
 
 const { check, summary } = checker();
 const argv = process.argv.slice(2);
 const N = +(argv.find(a => a.startsWith('--n='))?.slice(4) || 15);
 const PNG = 'data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mP8z8BQDwAEhQGAhKmMIQAAAABJRU5ErkJggg==';
+const SHOTS = argv.find(a => a.startsWith('--shots='))?.slice(8) || null;
 const KEEP = { 'year': 'year', 'thennow': 'year', 'consensus': 'consensus', 'descendants': 'consensus' };
 
+if (SHOTS) fs.mkdirSync(SHOTS, { recursive: true });
 const sink = newSink();
 const srv = await startServer();
 const browser = await launch();
@@ -92,6 +95,7 @@ try {
     // let the phones answer (at most 10 s per open input)
     if (st.open.some(o => o.n < o.need)) { try { await until(() => H(ids => ids.every(([id, need]) => Object.keys(window.WAY.state().answers[id] || {}).length >= need), st.open.map(o => [o.id, o.need])), { timeout: 10000, label: 'answers' }); } catch {} }
     if (st.heavy && st.items >= 3 && !skipped.has(st.id)) { skipped.add(st.id); await cond.page.evaluate(() => window.WAY.cmd('skip')); await sleep(300); }
+    if (SHOTS) { const n = String(s).padStart(3, '0'); await host.page.evaluate(() => window.WAY.stage.settled()).catch(() => {}); await sleep(2500); await host.page.screenshot({ path: `${SHOTS}/tv-${n}-${st.id}.png` }).catch(() => {}); await phones[3].page.screenshot({ path: `${SHOTS}/ph-${n}-${st.id}.png` }).catch(() => {}); }
     await step('next', `step ${s} in ${st.id}`);
   }
   const tl = await H(() => ({ order: window.WAY.timeline.data.order, dropped: window.WAY.timeline.data.dropped, hist: window.WAY.timeline.history().filter(e => e.ev === 'op').map(e => `${e.op}:${e.by}:${JSON.stringify(e.result)}`) }));

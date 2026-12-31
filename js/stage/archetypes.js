@@ -190,7 +190,7 @@ export const ARCHETYPES = {
     return label(d) + `<div class="center top"><div><div class="kicker">${tx(d.question || '')}</div><div class="options">`
       + os.map(o => `<div class="opt${(o.pids || []).length === max && max ? ' win' : ''}"><span>${esc(o.label)}</span><div class="stack">`
         + (o.pids || []).map(pid => `<i class="${env.live && env.isNew('t-' + pid) ? 'arrive' : ''}" data-key="t-${esc(pid)}">${sigilSVG(env.who(pid).sigil, { width: 10, ring: false })}</i>`).join('') + `</div></div>`).join('')
-      + `</div>` + (d.decree ? `<h2 class="sheen decree${env.live ? ' late' : ''}">By decision of this room, it is now true that:<br>${tx(d.decree)}</h2>` : '') + `</div></div>`;
+      + `</div>` + (d.decree ? `<h2 class="sheen decree${env.live ? ' late' : ''}">${tx(/^(by decision|previously)/i.test(d.decree) ? d.decree : 'By decision of this room, it is now true that:\n' + d.decree)}</h2>` : '') + `</div></div>`;
   },
 
   // 10 · Museum labels: entries as accession labels from 2126.

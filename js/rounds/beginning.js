@@ -39,7 +39,7 @@ async function step(ctx, i, transition = null) {
   if (i === 3) {
     await show(ctx, 'beginning', { ...base, line: '' });
     // The System's question. 3a's ghost may show H15a here instead; it then sets store.restartShown.
-    if (!st.restartShown) { st.restartShown = true; st.dialog = ctx.dialog?.({ title: '2026', text: 'Restart the year?', buttons: ['Yes'] }) ?? null; }
+    if (!st.restartShown) { st.restartShown = true; st.dialog = ctx.dialog?.({ title: '2026', text: 'Restart the year?', buttons: ['Yes'], place: 'center' }) ?? null; }
     return;
   }
   if (i === 4) {
