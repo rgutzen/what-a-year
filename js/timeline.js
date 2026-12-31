@@ -321,7 +321,7 @@ export const mark = (d, ev, payload = {}, now = Date.now()) => log(d, ev, payloa
 // Timeline wraps `data` and emits the events above. The host keeps one instance and persists
 // `timeline.data` inside its state on every onChange.
 export class Timeline {
-  constructor(data, { onChange = () => {}, hookTimeoutMs = 75000, now = () => Date.now() } = {}) {
+  constructor(data, { onChange = () => {}, hookTimeoutMs = 150000, now = () => Date.now() } = {}) {   // v2: a 30 s offer + a 60 s room vote + result lines fit
     this.data = data; this.onChange = onChange; this.hookTimeoutMs = hookTimeoutMs; this.now = now;
     this.listeners = Object.fromEntries(EVENTS.map(e => [e, []]));
   }

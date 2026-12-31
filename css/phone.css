@@ -258,3 +258,20 @@ button.never { background: transparent; border-style: dashed; font-family: var(-
 .ghost-dlg .dlg-voice { margin: 0; text-align: center; font-style: italic; color: var(--bone); opacity: .85; }
 .ghost-dlg .dlg-bar { height: 4px; border-radius: 2px; background: rgba(239,228,207,.18); overflow: hidden; }
 .ghost-dlg .dlg-bar i { display: block; height: 100%; background: var(--bone); transform-origin: 0 50%; }
+
+/* v2 (item 5b): the conductor's panel. The conductor phone shows only this panel (no slide, no inputs). */
+body.is-conductor #main, body.is-conductor #overlay { display: none !important; }
+body.is-conductor #conductor { border-bottom: 0; }
+.cond .progress { margin: .4rem 0; padding: .5rem .7rem; border-radius: 8px; background: #1b1922; }
+.cond .progress .count { margin: 0; font-size: 1.15rem; font-weight: 600; }
+.cond .progress .missing { margin: .2rem 0 0; font-size: .85rem; opacity: .85; }
+.cond .progress .missing:empty { display: none; }
+.cond .progress[data-state="all"] { background: #1f4a2c; }
+.cond .progress[data-state="all"] .count { color: #bff5c9; }
+.cond .row button:disabled { opacity: .4; }
+.cond details { margin: .5rem 0; }
+.cond details summary { cursor: pointer; opacity: .8; padding: .3rem 0; }
+.cond .notes p { margin: .3rem 0; line-height: 1.35; }
+.cond .notes h4 { margin: .5rem 0 .1rem; font-size: .75rem; text-transform: uppercase; letter-spacing: .08em; opacity: .6; }
+.cond .item-note { background: #3a2a10; padding: .3rem .6rem; border-radius: 6px; }
+.cond .board { margin: .2rem 0; padding-left: 1.4rem; font-size: .9rem; }

@@ -172,8 +172,10 @@ async function makeHost(segIds, { oracle = null, players = 6 } = {}) {
       counter() {}, say(l) { state.view.say = l; },
       ask(kind, spec = {}, opts = {}) {
         const iid = `${id}:${(state.view.nInput = (state.view.nInput || 0) + 1)}:${kind}`;
-        S.openInput(state, { id: iid, kind, spec, run: opts.run ?? currentRun(), seg: id, owner: opts.owner || 'round', to: opts.to || null, until: opts.seconds ? t + opts.seconds * 1000 : null, overlay: !!opts.overlay }, t);
+        S.openInput(state, { id: iid, kind, spec, run: opts.run ?? currentRun(), seg: id, owner: opts.owner || 'round', to: opts.to || null, until: opts.clock === false ? null : opts.seconds ? t + opts.seconds * 1000 : null, overlay: !!opts.overlay }, t);
         state.inputs[iid].per = opts.per || null;
+        if ((opts.owner || 'round') === 'round' && !opts.strict) state.inputs[iid].soft = true;   // as js/host.js (v2 note 1)
+        if (opts.clock === false) state.inputs[iid].noClock = true;
         state.view.inputs = [...(state.view.inputs || []), iid];
         return iid;
       },
@@ -239,7 +241,8 @@ const pidN = pid => +pid.slice(1);
   ok(h.slide().data.count === 6, '#2: the live count follows the votes');
   await h.next();
   ok(eq(h.state.rounds.prophecy.chosen, ['p1']) && h.scores().p1 === 37 && h.scores().p0 === 7 && h.scores().p5 === 0, '#2: p1 chosen +30 (+7 own vote), believers +7', h.scores());
-  ok(/P1 starts on the 31st of January/.test(h.slide().data.line), '#2: reveal line names the chosen');
+  { const pro = content.segments.find(x => x.id === 'prophecy'), tpl = pro.tv?.reveal ?? pro.host?.reveal?.[0];
+    ok(h.slide().data.line === K.fill(tpl, { Name: 'P1' }), '#2: reveal line names the chosen (the TV line from content: tv.reveal, else host.reveal)', h.slide().data.line); }
   await h.override({ kind: 'winner', pid: 'p5', days: 30 });
   ok(h.scores().p5 === 30 && h.scores().p1 === 0, 'override winner on a results slide replaces the run\'s awards (the named player is the chosen)', h.scores());
   await h.next();   // → beginning step 1
@@ -257,13 +260,19 @@ const pidN = pid => +pid.slice(1);
 {
   const h = await makeHost(['red-asked', 'red-returned']);
   await h.next(); await h.next();
-  ok(h.open('yesno').length === 1 && h.open('number').length === 1 && h.open('number')[0].spec.max === 6, '#3: yes/no and the count open together; max = number of players');
+  const asked = content.segments.find(s => s.id === 'red-asked'), returned = content.segments.find(s => s.id === 'red-returned');
+  ok(h.open('yesno').length === 1 && h.open('number').length === 0, 'v2 note 7: #3 asks only yes/no; no count yet');
+  ok(h.slide().data.prompt === h.open('yesno')[0].spec.prompt && h.slide().data.onPhone, 'v2 note 3: #3\'s TV shows the phone\'s own prompt and the phone cue', h.slide().data.prompt);
+  ok(h.state.inputs[h.open('yesno')[0].id].soft && h.state.inputs[h.open('yesno')[0].id].until - Date.parse('2026-12-31T20:00:00') >= 60000, 'v2 note 1: the yes/no is soft with a guide of at least 60 s');
   await h.answerAll('yesno', pid => ({ yes: pidN(pid) < 2 }));
-  await h.answerAll('number', pid => ({ n: pidN(pid) }));
   await h.next();
-  ok(/You will see it later/.test(h.slide().data.prompt) && Object.keys(h.state.awards).length === 0, '#3: no reveal and no score now');
+  ok(/You will see it later|later/.test(h.slide().data.prompt) && Object.keys(h.state.awards).length === 0 && h.open().length === 0, '#3: no reveal and no score now; the yes/no is closed', h.slide().data.prompt);
   await h.next();   // → #8
-  ok(h.slide().archetype === 'returned' && /found its answer/.test(h.slide().data.prompt), '#8: the returned slide, the question nested');
+  ok(h.slide().archetype === 'returned' && h.slide().data.prompt === returned.tv?.intro, '#8: the returned slide, the question nested');
+  await h.next();   // #8 asks the count now
+  const cnt = h.open('number')[0], want = returned.phone?.count?.prompt ?? asked.phone?.count?.prompt;
+  ok(cnt && cnt.spec.max === 6 && cnt.spec.prompt === want && h.slide().data.prompt === want && h.slide().data.onPhone, 'v2 note 7: #8 asks the count (its own phone.count, else red-asked\'s), TV = phone prompt; max = players', cnt?.spec.prompt);
+  await h.answerAll('number', pid => ({ n: pidN(pid) }));
   await h.next();
   ok(h.slide().data.answerLabel === '2 of 6 of you are wearing red underwear.', '#8: [k] of [n]', h.slide().data.answerLabel);
   ok(h.scores().p2 === 30 && h.scores().p1 === 14 && h.scores().p3 === 14 && h.scores().p0 === 0, '#8: closest to the count of yes: +30 / +14 / +14 (tie)', h.scores());
@@ -279,14 +288,40 @@ const pidN = pid => +pid.slice(1);
   await h.next();                                 // → year card
   ok(h.slide().archetype === 'round-card', '#4: round card');
   await h.next();
-  ok(h.tl.queue().current === 'P1' && h.open('number')[0].spec.era && !h.open('number')[0].spec.never, '#4: P1 opens, BCE/CE on, no Never on a past item');
+  ok(h.tl.queue().current === 'P1' && h.open('number')[0].spec.era && h.open('number')[0].spec.never, '#4: P1 opens, BCE/CE on; v2 note 4: Never on every item');
+  ok(!('category' in h.slide().data) && h.slide().data.prompt === h.open('number')[0].spec.prompt, 'v2 notes 3, 4: no category on the slide; the TV prompt is the phone\'s', h.slide().data.prompt);
   await h.answerAll('number', pid => ({ n: [1582, 1580, 1590, 1500, 1700, 2000][pidN(pid)] }));
   await h.next();
   ok(h.awards('year/P1').length && days(h.awards('year/P1'), 'p0') === 60 && days(h.awards('year/P1'), 'p1') === 14 && days(h.awards('year/P1'), 'p2') === 7, '#4: exact +30 +30, then 14, 7', h.awards('year/P1'));
-  ok(h.slide().archetype === 'spiral' && h.slide().data.answerLabel === '1582' && /Britain refused/.test(h.slide().data.line), '#4: spiral reveal with the deck\'s line');
-  const vote = h.open('group-choice')[0];
-  ok(vote && vote.spec.options.length === 3 && new Set(vote.spec.options.map(o => h.state.timeline.items.year.pool.find(i => i.id === o.id).cat)).size === 3, '#4: the room votes among three teasers, one per category');
-  const u = vote.spec.options.find(o => o.id.startsWith('U')).id;
+  const P1 = content.decks.year.find(d => d.id === 'P1');
+  ok(h.slide().archetype === 'spiral' && h.slide().data.answerLabel === '1582' && h.slide().data.line === (P1.reveal || '') && !('category' in h.slide().data), '#4: spiral reveal with the deck\'s line, no category');
+  const catOf = id => h.state.timeline.items.year.pool.find(i => i.id === id).cat;
+  // v2 note 4: after the opener, two past items; then a random mix
+  let vote = h.open('group-choice')[0], pastVotes = 0;
+  for (let k = 0; k < 2; k++) {
+    ok(vote && vote.spec.options.length >= 2 && vote.spec.options.every(o => catOf(o.id) === 'past'), `v2 note 4: vote ${k + 1} after the opener offers past items only`, vote?.spec.options.map(o => o.id).join());
+    if (vote.spec.options.every(o => catOf(o.id) === 'past')) pastVotes++;
+    const pick = vote.spec.options[0].id;
+    for (const pid of h.pids()) await h.answer(pid, vote.id, { option: pick });
+    ok(!h.open('group-choice').length, 'v2 note 1: the next-item vote closes once everyone has voted');
+    await h.next();
+    ok(h.tl.queue().current === pick, 'the voted item plays');
+    await h.answerAll('number', pid => ({ n: 1900 + pidN(pid) }));
+    await h.next();
+    vote = h.open('group-choice')[0];
+  }
+  // then a mix: a vote that offers an unknowable item comes within a few items (deterministic per order)
+  let u = null, mixed = false;
+  for (let k = 0; k < 10 && vote; k++) {
+    if (new Set(vote.spec.options.map(o => catOf(o.id))).size > 1) mixed = true;
+    u = vote.spec.options.find(o => catOf(o.id) === 'unknowable')?.id ?? null;
+    if (u) break;
+    const pick = vote.spec.options[0].id;
+    for (const pid of h.pids()) await h.answer(pid, vote.id, { option: pick });
+    await h.next(); await h.answerAll('number', pid => ({ n: 1900 + pidN(pid) })); await h.next();
+    vote = h.open('group-choice')[0];
+  }
+  ok(mixed && u, 'v2 note 4: after two past items the votes mix the categories', u);
   for (const pid of h.pids()) await h.answer(pid, vote.id, { option: u });
   await h.next();
   ok(h.tl.queue().current === u && h.open('number')[0].spec.never, '#4: the voted item plays; unknowable items add Never');
@@ -303,7 +338,8 @@ const pidN = pid => +pid.slice(1);
   ok(h.rounds.year.chaos(ctx, { effect: 'room-median', by: 'p3' }).ok, '#4: chaos room-median applied');
   await h.answerAll('number', pid => ({ n: 1000 + pidN(pid) * 100 }));
   await h.next();
-  ok(/^Official, by decision of this room: 1250\. The record said [\d,]+( BCE)?\.$/.test(h.slide().data.decree), '#4: H4d decree with the record', h.slide().data.decree);
+  const official = K.fill(content.segments.find(s => s.id === 'year').tv?.official ?? 'Official, by decision of this room: [median].', { median: '1250' });
+  ok(h.slide().data.decree.startsWith(official) && /said [\d,]+( BCE)?\.$/.test(h.slide().data.decree), '#4: H4d decree (content\'s words) with the record', h.slide().data.decree);
   ok(days(h.awards(`year/${ps}`), 'p2') + days(h.awards(`year/${ps}`), 'p3') === 60, '#4: H4d scored by the median (1250: p2 and p3 tie at 50, both +30)', h.awards(`year/${ps}`));
   // skip: the round ends after this item
   await h.tl.apply('skip', {}, 'ghost');
@@ -328,10 +364,14 @@ const pidN = pid => +pid.slice(1);
 {
   const h = await makeHost(['minute', 'minute-again']);
   await h.next(); await h.next();
+  { const tap = h.open('timed-tap')[0];
+    ok(tap && tap.until == null && !('until' in h.slide().data) && h.state.inputs[tap.id].noClock, 'v2 note 6: the minute has no countdown: no deadline on the phone input, no until on the TV slide');
+    ok(h.slide().data.prompt === tap.spec.prompt && h.slide().data.onPhone, 'v2 note 3: the minute\'s TV shows the phone prompt and the phone cue'); }
   await h.answerAll('timed-tap', pid => ({ ms: [59000, 62000, 45000, 70000, 90000, 30000][pidN(pid)] }));
   await h.next();
   ok(days(h.awards('minute'), 'p0') === 30 && days(h.awards('minute'), 'p1') === 14 && days(h.awards('minute'), 'p3') === 7, '#5: closest to 60 s');
-  ok(/a minute lasts 60\.5 seconds\. P5 lives fast\. P4 has all the time/.test(h.slide().data.line), '#5: median, shortest, longest', h.slide().data.line);
+  { const mn = content.segments.find(x => x.id === 'minute'), tpl = mn.tv?.reveal ?? mn.host?.reveal?.[0];
+    ok(h.slide().data.line === K.fill(tpl, { median: '60.5', Shortest: 'P5', Longest: 'P4' }) && h.slide().data.shortest === 'p5' && h.slide().data.longest === 'p4', '#5: median, shortest, longest (line from content)', h.slide().data.line); }
   await h.next(); await h.next();
   const ctx = h.makeCtx();
   ok(h.rounds.minute.chaos(ctx, { effect: 'plus-second', by: 'p2' }).ok, '#13: chaos plus-second before START');
@@ -452,7 +492,7 @@ const pidN = pid => +pid.slice(1);
   await h.next();
   ok(days(h.awards('descendants'), 'p1') === 21 && !h.awards('descendants').some(a => !a.pid), '#10: +7 per vote; ghost votes give days to nobody', h.awards('descendants'));
   ok(h.slide().data.entries.length === 1 && h.slide().data.entries[0].rank === 1 && !h.slide().data.entries[0].name, '#10: winner first, entry before author');
-  await h.next(); ok(h.slide().data.entries[0].name === '2026' || h.slide().data.entries[0].name === 'P1', '#10: then its author');
+  await h.next(); ok(h.slide().data.entries[0].name === content.ghost.titles.named || h.slide().data.entries[0].name === 'P1', '#10: then its author');
 }
 
 // #11 the Oracle: prefetch, items at runtime, answer-first, phones get their cards, equal awards
@@ -497,7 +537,7 @@ const pidN = pid => +pid.slice(1);
   await h.answerAll('longtext', pid => ({ fields: { prediction: 'I will ' + pid, confidence: String(pidN(pid) * 20) } }));
   await h.next();
   const cap = JSON.parse(localStorage.getItem('way:capsule'));
-  ok(cap.predictions.length === 7 && cap.predictions.at(-1).name === '2026' && cap.predictions.at(-1).confidence === 100, '#12: capsule saved with the ghost\'s prediction');
+  ok(cap.predictions.length === 7 && cap.predictions.at(-1).name === content.ghost.titles.named && cap.predictions.at(-1).confidence === 100, '#12: capsule saved with the ghost\'s prediction');
   ok(cap.predictions[1].ifTrue === K.brierDays(20, 1) && cap.predictions[5].confidence === 100, '#12: confidences parsed and clamped');
   ok(/^7 predictions sealed until 31 December 2027\. One of them is mine\.$/.test(h.slide().data.line) && h.slide().archetype === 'seal', '#12: the seal slide', h.slide().data.line);
   ok(Object.values(h.scores()).every(d => d === 0), '#12: nothing scored tonight');

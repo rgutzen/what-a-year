@@ -8,7 +8,7 @@
 // A rewound question (H9f) decrees again: "Previously, by decision of this room: [old]. Now: [new]."
 import { groupConsensus, decideConsensus, llmMergeConsensus, fill } from '../scoring.js';
 import { itemRound } from './_items.js';
-import { show, counter, phoneVoice, addTruth, storesOf, allTruths, ok, no } from './_lib.js';
+import { show, counter, phoneVoice, addTruth, storesOf, allTruths, guideSeconds, phoneCue, ok, no } from './_lib.js';
 
 const MERGE_MS = 5000;
 const deck = ctx => ctx.content?.decks?.consensus || [];
@@ -33,14 +33,14 @@ function oldDecree(ctx, id) {
 
 export default itemRound({
   teaser: (ctx, id) => qOf(ctx, id).teaser || id,
-  votePrompt: 'Which question next?',
+  votePrompt: ctx => ctx.seg.phone?.next?.prompt ?? phoneVoice(ctx, 'next') ?? 'Which question next?',
   async ask(ctx, id, r) {
     const q = qOf(ctx, id), p = ctx.seg.phone?.answer || {};
-    const secs = ctx.seg.itemSeconds ?? 20;
+    const secs = guideSeconds(p.seconds ?? ctx.seg.itemSeconds);
     r.input = ctx.ask('choice', { prompt: q.question, options: optionsOf(q), free: { prompt: p.free?.prompt ?? 'Or say what is true: …', max: p.free?.max ?? 40, voice: phoneVoice(ctx, 'free') },
       voice: phoneVoice(ctx, 'vote') }, { seconds: secs });
     counter(ctx);
-    await show(ctx, 'question', { prompt: q.question, teaser: q.teaser, item: id, options: optionsOf(q), tally: {}, input: r.input,
+    await show(ctx, 'question', { prompt: q.question, teaser: q.teaser, item: id, options: optionsOf(q), tally: {}, input: r.input, onPhone: phoneCue(ctx),
       count: 0, total: ctx.players().length, until: ctx.now() + secs * 1000 });
   },
   onAnswer(ctx, r, msg) {

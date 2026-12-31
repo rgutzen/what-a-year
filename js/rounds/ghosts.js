@@ -6,7 +6,7 @@
 // Each reveal step after the first emits a timeline 'reveal' mark. Drawings never travel back to the
 // phones, and the gallery's images are not copied into the round's store (they stay in the answers).
 import { assignGhosts, guessesByDrawing, disputed, scoreGhosts, shuffle, fill } from '../scoring.js';
-import { show, resumeView, roundCard, counter, phoneVoice, manualOr, override, revealStep } from './_lib.js';
+import { show, resumeView, roundCard, counter, phoneVoice, manualOr, override, revealStep, guideSeconds, phoneCue } from './_lib.js';
 
 const STEPS = ['drawing', 'bars', 'artist'];
 
@@ -30,8 +30,8 @@ function guessCounts(ctx, n) {
 // The slide for the current reveal step (also rebuilds it after a reload).
 function stepData(ctx) {
   const st = ctx.store;
-  if (st.phase === 'draw') return { prompt: ctx.seg.tv?.draw, input: st.draw, count: Object.keys(imagesOf(ctx)).length, total: ctx.players().length, until: st.drawUntil };
-  if (st.phase === 'guess') return { prompt: ctx.seg.tv?.guess ?? 'Who drew which ghost?', entries: entries(ctx), count: Object.keys(ctx.answers(st.guess || '') || {}).length, total: Object.keys(st.assign || {}).length, until: st.guessUntil };
+  if (st.phase === 'draw') return { prompt: ctx.seg.phone?.draw?.prompt || ctx.seg.tv?.draw, input: st.draw, onPhone: phoneCue(ctx), count: Object.keys(imagesOf(ctx)).length, total: ctx.players().length, until: st.drawUntil };
+  if (st.phase === 'guess') return { prompt: ctx.seg.tv?.guess ?? 'Who drew which ghost?', entries: entries(ctx), onPhone: phoneCue(ctx), count: Object.keys(ctx.answers(st.guess || '') || {}).length, total: Object.keys(st.assign || {}).length, until: st.guessUntil };
   if (st.phase === 'reveal') {
     const si = st.si ?? 0, n = st.focus[Math.floor(si / STEPS.length)], step = STEPS[si % STEPS.length];
     const shown = st.focus.slice(0, Math.floor(si / STEPS.length) + (step === 'artist' ? 1 : 0));
@@ -40,7 +40,7 @@ function stepData(ctx) {
     if (step === 'artist') {
       const pid = st.drawings.find(x => x.n === n)?.pid;
       d.artist = { pid, name: ctx.name(pid) };
-      d.line = fill(ctx.seg.host?.artist?.[0] ?? '[Name], who is this ghost?', { Name: ctx.name(pid) });
+      d.line = fill(ctx.seg.tv?.artist ?? ctx.seg.host?.artist?.[0] ?? '[Name], who is this ghost?', { Name: ctx.name(pid) });
     }
     return d;
   }
@@ -55,7 +55,7 @@ const mod = {
   async next(ctx) {
     const st = ctx.store, ph = ctx.seg.phone || {};
     if (st.phase === 'card') {
-      const secs = ph.draw?.seconds ?? 150;
+      const secs = guideSeconds(ph.draw?.seconds ?? 150);
       st.draw = ctx.ask('draw', { prompt: ph.draw?.prompt ?? ctx.seg.tv?.draw, voice: phoneVoice(ctx, 'draw') }, { seconds: secs });
       st.drawUntil = ctx.now() + secs * 1000; st.phase = 'draw';
       counter(ctx);
@@ -68,7 +68,7 @@ const mod = {
       st.drawings = drawers.map((pid, i) => ({ n: i + 1, pid }));
       if (st.drawings.length < 2) { st.phase = 'gallery'; await showStep(ctx, 'eclipse'); return; }   // nothing to guess
       st.assign = assignGhosts(st.drawings, ctx.players().map(p => p.pid), { k: ph.guess?.count ?? 3 });
-      const secs = ph.guess?.seconds ?? 90;
+      const secs = guideSeconds(ph.guess?.seconds ?? 90);
       const per = Object.fromEntries(Object.entries(st.assign).map(([pid, ns]) => [pid, { items: ns.map(n => ({ n })) }]));
       st.guess = ctx.ask('guess-author', { prompt: ph.guess?.prompt ?? 'Who drew ghost [n]?', items: [], voice: phoneVoice(ctx, 'guess') },
         { to: Object.keys(per), per, seconds: secs });

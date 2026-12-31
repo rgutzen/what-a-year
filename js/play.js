@@ -163,6 +163,8 @@ const specFor = inp => (inp.per?.[pid] ? { ...inp.spec, ...inp.per[pid] } : inp.
 
 function draw() {
   const main = $('#main'), overlay = $('#overlay');
+  // v2 (user note 2): the conductor's phone does not join and shows no slide and no inputs: only its panel.
+  if (conductor) { main.hidden = true; overlay.hidden = true; $('#seg').textContent = ''; drawStatus(); return; }
   $('#seg').textContent = pub?.seg ? `${pub.seg.label} · ${pub.seg.title}` : '';
   drawStatus();
   // overlay (the ghost on this phone)
@@ -208,6 +210,7 @@ function waiting() {
 
 function drawStatus() {
   const st = transport?.stats();
+  if (conductor) { $('#status').textContent = st?.connected ? '●' : '○'; return; }
   const day = pub?.scores?.[pid];
   $('#status').textContent = `${st?.connected ? '●' : '○'} ${day != null ? `you are on ${dayToDate(day)}` : ''}`;
   if (!mounted.main && pub) $('#main').replaceChildren(waiting());

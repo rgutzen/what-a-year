@@ -2,6 +2,8 @@
 // (§4.5, four frames each) on the real host page, checks the stage's mechanics (modes, Droste
 // depth, truths, the prophecy planet, the oracle thumbnail, the System dialog's title-bar states,
 // the lying counter, reload), and fails on any page error or console error.
+// v2 (item 5c): the progress bar (with a dropped and a replayed segment), the scoreboard, the phone
+// cue, the countdown only with data.until, and the stage's own placement of ghost dialogs.
 //
 //   node test/shots.mjs [--out=<dir>]     default out: $TMPDIR/way-shots
 //
@@ -30,7 +32,7 @@ try {
   await page.goto(url);
   await page.evaluate(() => window.WAY.ready);
   check(await page.evaluate(() => !window.WAY.stage.stub && Array.isArray(window.WAY.stage.archetypes)), 'host loads js/stage/index.js (not the stub)');
-  check(await page.evaluate(() => window.WAY.stage.archetypes.length === 15 && window.WAY.stage.transitions.length === 8), '15 archetypes and 8 transitions registered',
+  check(await page.evaluate(() => window.WAY.stage.archetypes.length === 16 && window.WAY.stage.archetypes.includes('scoreboard') && window.WAY.stage.transitions.length === 8), '16 archetypes (incl. scoreboard) and 8 transitions registered',
     await page.evaluate(() => window.WAY.stage.archetypes.join(', ')));
 
   // Fixtures, built in the page (sigils from the engine, ghost drawings on a canvas).
@@ -64,6 +66,7 @@ try {
       ['echo', { seg: 'minute-again', label: 'ROUND 6, AGAIN', title: 'A MINUTE, LATER', nested: 'minute', rows: [{ label: '20:11', values: [41, 48, 52, 55, 58, 60, 63, 66, 71, 79, 90].map((s, i) => ({ pid: 'p' + i, ms: s * 1000 })), median: 60000 }, { label: 'now', values: [44, 50, 54, 57, 59, 61, 61, 64, 68, 72, 77].map((s, i) => ({ pid: 'p' + i, ms: s * 1000 })), median: 61000 }], steadiest: { pid: 'p6', name: 'Yuki' }, counter: 'same minute as before · different length' }, 'droste', .7],
       ['midnight', { seg: 'midnight', label: 'ROUND 0', title: 'MIDNIGHT', year: '2027', truths: ['a year is a spiral', 'a minute lasts 61 seconds', 'humans will be born on Mars in 2051'], messages: [{ text: 'see you on the other side', sigil: players[2].sigil }, { text: 'call your mother', sigil: players[5].sigil }, { text: 'it was a good one', sigil: null }], counter: 'opens at 00:00 · it is later than it looks' }, 'wheel', .25],
       ['beginning', { seg: 'beginning', label: 'THE BEGINNING', title: 'THE BEGINNING', step: 2, rows: players.map((p, i) => ({ pid: p.pid, name: p.name, days: [61, 95, 120, 140, 150, 162, 170, 181, 196, 205, 214, 228, 240, 256, 12][i], date: ['1 March', '5 April', '30 April', '20 May', '30 May', '11 June', '19 June', '30 June', '15 July', '24 July', '2 August', '16 August', '28 August', '14 September', '13 January'][i] + ' 2027' })), prophecy: { pid: 'p9', name: 'Noor' }, winner: { pid: 'p13', name: 'Luca' }, counter: 'slide 15 of 15 · also slide 1 of 15' }, 'wheel', 1],
+      ['scoreboard', { seg: 'year', label: 'ROUND 7', title: 'WHAT YEAR WAS THIS?', players: players.map((p, i) => { const dd = [181, 90, 61, 61, 12, 0, 0, 0, 140, 33, 270, 300, 5, 214, 63][i]; return { ...p, days: dd, date: new Date(Date.UTC(2027, 0, 1 + dd)).toLocaleDateString('en-GB', { day: 'numeric', month: 'long', year: 'numeric', timeZone: 'UTC' }) }; }), moved: { p0: 60, p1: 30, p8: 14, p13: 60 }, counter: 'the year so far · also the year so far next year' }, 'wheel', .3],
     ];
   });
 
@@ -208,6 +211,200 @@ try {
   });
   check(rule.slice(0, 4).join() === 'eclipse,freeze,file,thaw', 'mode rule: reveal → eclipse, wheel→droste freeze, droste→droste file, droste→wheel thaw', rule.slice(0, 4).join());
   check(rule[4] < 4000, 'a burst of four shows does not queue four animations', `${rule[4]} ms`);
+
+  // ---------- 6 · v2 (item 5c): progress bar, scoreboard, phone cue, countdown, dialog placement ----------
+  const SEGS = [['end', 'THE END', 'FINAL RESULTS'], ['prophecy', 'ROUND 9', 'THE PROPHECY'], ['red-asked', 'ROUND 8', 'RED'], ['year', 'ROUND 7', 'WHAT YEAR'],
+    ['thennow', 'ROUND 5', 'THEN / NOW'], ['minute', 'ROUND 6', 'A MINUTE'], ['ghosts', 'ROUND 4', 'THE GHOST OF 2026'], ['red-returned', 'ROUND 8, RETURNED', 'RED'],
+    ['consensus', 'ROUND 3', 'CONSENSUS REALITY'], ['year~1', 'ROUND 7, AGAIN', 'WHAT YEAR'], ['descendants', 'ROUND 2', 'THE DESCENDANTS'], ['oracle', 'ROUND 1', 'THE ORACLE'],
+    ['sealed', 'ROUND −1', 'SEALED'], ['minute-again', 'ROUND 6, AGAIN', 'A MINUTE, LATER'], ['midnight', 'ROUND 0', 'MIDNIGHT'], ['beginning', 'THE BEGINNING', 'THE BEGINNING']];
+  // the replay plays now (current), after a fork dropped Then/Now
+  const progA = { segments: SEGS.map(([id, label, title], i) => ({ id, label, title, state: id === 'thennow' ? 'dropped' : i < 9 ? 'done' : i === 9 ? 'current' : 'next' })), at: 9 };
+  // the replay is queued (state 'replay') right after the current segment
+  const progB = { segments: SEGS.map(([id, label, title], i) => ({ id, label, title, state: id === 'thennow' ? 'dropped' : i < 8 ? 'done' : i === 8 ? 'current' : id === 'year~1' ? 'replay' : 'next' })), at: 8 };
+  const pr = await page.evaluate(async ([A, B]) => {
+    const S = window.WAY.stage, F = window.WAY_FIX, q = s => document.querySelector(s), r = {};
+    await SHOW(...F.slides[3], 'none');
+    S.progress(A); await new Promise(z => setTimeout(z, 1300));
+    const mk = [...document.querySelectorAll('.progress .mk')], x = id => { const m = mk.find(e => e.dataset.id === id); return m ? m.getBoundingClientRect().x : NaN; };
+    r.n = mk.length; r.cur = mk.filter(e => e.classList.contains('current')).map(e => e.dataset.id);
+    r.done = mk.filter(e => e.classList.contains('done')).length;
+    r.dropped = mk.filter(e => e.classList.contains('dropped')).map(e => e.dataset.id); r.strike = !!q('.progress .mk.dropped .strike');
+    r.replay = mk.filter(e => e.classList.contains('replay')).map(e => e.dataset.id); r.loop = document.querySelectorAll('.progress .loop').length;
+    r.order = x('consensus') < x('year~1') && x('year~1') < x('descendants') && x('year') < x('thennow') && x('thennow') < x('minute');
+    const pb = q('.progress').getBoundingClientRect(); r.bottom = [Math.round(pb.top), Math.round(pb.bottom)];
+    const box = q('.progress svg .mk.current').getBoundingClientRect(); r.curY = Math.round(box.y);
+    r.opacity = +getComputedStyle(q('.progress')).opacity;
+    // drawn on every slide: it survives shows of other archetypes and modes
+    await SHOW(...F.slides[5], 'none'); r.onDroste = document.querySelectorAll('.progress .mk').length;
+    await SHOW(...F.slides[4], 'none'); r.onSpiral = document.querySelectorAll('.progress .mk').length;
+    S.progress(B); r.queued = [...document.querySelectorAll('.progress .mk.replay')].map(e => e.dataset.state);
+    r.curB = [...document.querySelectorAll('.progress .mk.current')].map(e => e.dataset.id);
+    return r;
+  }, [progA, progB]);
+  check(pr.n === 16 && pr.cur.join() === 'year~1' && pr.done === 8, 'progress: one mark per segment, the current one lit, done ones filled', `${pr.n} marks, current ${pr.cur}, ${pr.done} done`);
+  check(pr.dropped.join() === 'thennow' && pr.strike, 'progress: the dropped segment is struck through');
+  check(pr.replay.join() === 'year~1' && pr.loop === 1 && pr.order, 'progress: the replay is an inserted mark, tied back to its segment by a loop', JSON.stringify(pr.replay));
+  check(pr.bottom[1] === 720 && pr.bottom[0] >= 675 && pr.curY >= 680 && pr.opacity > .5, 'progress: thin, at the bottom edge', `band ${pr.bottom.join('–')} px`);
+  check(pr.onDroste === 16 && pr.onSpiral === 16, 'progress: drawn on every slide (wheel, droste, reveal)');
+  check(pr.queued.join() === 'next replay' && pr.curB.join() === 'consensus', 'progress: a queued replay shows as an inserted, hollow teal mark', pr.queued.join());
+  await page.evaluate(async A => { window.WAY.stage.progress(A); await SHOW(...window.WAY_FIX.slides[3], 'none'); }, progA);
+  await sleep(1400);
+  await page.screenshot({ path: path.join(OUT, 'v2-progress.png') });
+  await page.screenshot({ path: path.join(OUT, 'v2-progress-zoom.png'), clip: { x: 260, y: 640, width: 760, height: 80 } });
+  await page.evaluate(B => window.WAY.stage.progress(B), progB); await sleep(300);
+  await page.screenshot({ path: path.join(OUT, 'v2-progress-replay-queued-zoom.png'), clip: { x: 260, y: 640, width: 760, height: 80 } });
+  await page.evaluate(A => window.WAY.stage.progress(A), progA);
+
+  // the scoreboard: the year ring with months and ticks, sigils at their days with name and date
+  const sbIdx = (await page.evaluate(() => window.WAY_FIX.slides.map(x => x[0]))).indexOf('scoreboard');
+  await page.evaluate(async i => { await SHOW(...window.WAY_FIX.slides[i], 'none'); }, sbIdx);
+  await sleep(3200);
+  const sb = await page.evaluate(() => {
+    const q = s => document.querySelector(s), st = q('.way-stage').getBoundingClientRect(), k = st.width / 1280;
+    const at = pid => { const b = q(`.now .sg[data-pid="${pid}"]`).getBoundingClientRect(); return [(b.x + b.width / 2 - st.x) / k, (b.y + b.height / 2 - st.y) / k]; };
+    const sgs = [...document.querySelectorAll('.now .arch-scoreboard .sg')];
+    const all = sgs.map(e => at(e.dataset.pid));
+    return {
+      months: [...document.querySelectorAll('.now .year-ring .month')].map(t => t.textContent), ticks: document.querySelectorAll('.now .year-ring line').length,
+      n: sgs.length, captions: sgs.filter(e => e.querySelector('small b')?.textContent).length,
+      dates: (() => { const shown = new Set(sgs.map(e => e.querySelector('small em')?.firstChild?.textContent).filter(Boolean)); return [...new Set([...document.querySelectorAll('.now .arch-scoreboard .sg')].map(e => e.dataset.pid))].every(pid => { const p = window.WAY_FIX.slides.find(x => x[0] === 'scoreboard')[1].players.find(x => x.pid === pid); return shown.has(p.date.replace(/ 2027$/, '')); }); })(),
+      moved: sgs.filter(e => e.classList.contains('moved')).map(e => e.dataset.pid).sort().join(), tags: document.querySelectorAll('.now .sg.moved small .plus').length, trails: document.querySelectorAll('.now .ring-trails path').length,
+      rule: q('.now .score-rule')?.textContent || '', jul: at('p0'), apr: at('p1'), jan: at('p5'), date0: q('.now .sg[data-pid="p0"] small em')?.firstChild?.textContent,
+      inside: all.every(([x, y]) => x > 20 && x < 1260 && y > 40 && y < 690), moons: getComputedStyle(q('.wheelbox .moons')).opacity,
+      overlap: all.some((a, i) => all.some((b, j) => j > i && Math.hypot(a[0] - b[0], a[1] - b[1]) < 40)),
+    };
+  });
+  check(sb.months.length === 12 && sb.months[0] === 'January' && sb.months[11] === 'December' && sb.ticks >= 48, 'scoreboard: twelve month names and tick marks on the year ring', `${sb.ticks} ticks`);
+  check(sb.n === 15 && sb.captions === 15 && sb.dates && sb.date0 === '1 July', 'scoreboard: every sigil with its name; every date written (once per row for players who share it)', `${sb.captions} captions`);
+  check(sb.jan[1] < 200 && sb.jul[1] > 560 && sb.apr[0] > 1000 && sb.inside, 'scoreboard: the place on the circle is the day (1 Jan top, 1 Apr right, 1 Jul bottom)', `jan ${sb.jan.map(Math.round)}, apr ${sb.apr.map(Math.round)}, jul ${sb.jul.map(Math.round)}`);
+  check(sb.moved === 'p0,p1,p13,p8' && sb.tags === 4 && sb.trails === 4, 'scoreboard: who moved this round is highlighted, with +days and a trail');
+  check(/circle is your score/.test(sb.rule), 'scoreboard: a label says the position on the circle is the score', sb.rule);
+  check(!sb.overlap, 'scoreboard: three players on 1 January and two on 2 March do not sit on each other');
+  check(+sb.moons === 0, 'scoreboard: the ring\'s months replace the wheel\'s moons');
+  await page.screenshot({ path: path.join(OUT, 'v2-scoreboard.png') });
+  // many players on the first day: the first scoreboard of an evening of 20
+  await page.evaluate(async () => {
+    const F = window.WAY_FIX, more = Array.from({ length: 20 }, (_, i) => ({ ...F.players[i % 15], pid: 'q' + i, name: F.players[i % 15].name + (i >= 15 ? '2' : ''), days: i < 12 ? 0 : 14, date: i < 12 ? '1 January 2027' : '15 January 2027' }));
+    window.WAY.stage.players(more);
+    await SHOW('scoreboard', { seg: 'prophecy', label: 'ROUND 9', title: 'THE PROPHECY', players: more, moved: Object.fromEntries(more.slice(12).map(p => [p.pid, 14])) }, 'wheel', .2, 'none');
+  });
+  await sleep(3200);
+  const crowd = await page.evaluate(() => { const st = document.querySelector('.way-stage').getBoundingClientRect(); const c = [...document.querySelectorAll('.now .sg')].map(e => { const b = e.getBoundingClientRect(); return [b.x - st.x + b.width / 2, b.y - st.y + b.height / 2]; }); return { n: c.length, close: c.filter((a, i) => c.some((b, j) => j > i && Math.hypot(a[0] - b[0], a[1] - b[1]) < 40)).length }; });
+  check(crowd.n === 20 && crowd.close === 0, 'scoreboard: 20 players, 12 still on 1 January, all visible apart', `${crowd.close} too close`);
+  await page.screenshot({ path: path.join(OUT, 'v2-scoreboard-crowd.png') });
+  for (const name of ['the-end', 'beginning']) {
+    const i = await page.evaluate(n => window.WAY_FIX.slides.findIndex(x => x[0] === n), name);
+    await page.evaluate(async i => { await SHOW(...window.WAY_FIX.slides[i], 'none'); }, i);
+    const months = await page.evaluate(() => [...document.querySelectorAll('.now .year-ring .month')].map(t => t.textContent).join());
+    check(months === sb.months.join(), `${name}: the same month labels as the scoreboard`);
+    await sleep(2400);
+    await page.screenshot({ path: path.join(OUT, `v2-${name}-ring.png`) });
+  }
+
+  // the phone cue (data.onPhone) and the countdown only with data.until
+  const cueR = await page.evaluate(async () => {
+    const S = window.WAY.stage, F = window.WAY_FIX, q = s => document.querySelector(s), r = {};
+    const base = { ...F.slides[3][1] }; delete base.until;
+    await SHOW('question', { ...base, onPhone: true, prompt: 'How many people in this room are wearing red underwear?' }, 'wheel', .3, 'none');
+    const vis = () => { const e = q('.onphone'); return e.classList.contains('on') && getComputedStyle(e).display !== 'none' ? e.textContent : ''; };
+    r.t1 = vis(); r.glyph = !!q('.onphone .phone-glyph'); r.timer1 = !!q('.now .orbit-timer');
+    const c = q('.onphone').getBoundingClientRect(), row = [...document.querySelectorAll('.now .sg')].map(e => e.getBoundingClientRect().bottom), k = q('.way-stage').getBoundingClientRect().width / 1280;
+    r.clear = row.every(b => b <= c.top + 1) && c.bottom <= q('.progress').getBoundingClientRect().top + 30 * k;
+    r.size = Math.round(parseFloat(getComputedStyle(q('.onphone')).fontSize));
+    S.update({ onPhone: 'tap your answer on the phone' }); r.t2 = vis();
+    S.update({ onPhone: null }); r.t3 = vis();
+    await SHOW(...F.slides[3], 'none'); r.t4 = vis(); r.timer4 = !!q('.now .orbit-timer');
+    await SHOW('question', { ...base, prompt: 'Close your eyes. Tap START, then STOP after one minute.' }, 'wheel', .4, 'none'); r.timer5 = !!q('.now .orbit-timer'); r.t5 = vis();
+    return r;
+  });
+  check(cueR.t1 === 'answer on your phone' && cueR.glyph && cueR.size >= 24, 'phone cue: a phone glyph and "answer on your phone" when data.onPhone is true', `${cueR.size} px`);
+  check(cueR.clear, 'phone cue: sits between the answered sigils and the progress bar');
+  check(cueR.t2 === 'tap your answer on the phone' && cueR.t3 === '' && cueR.t4 === '', 'phone cue: the given string; gone when onPhone is cleared or absent');
+  check(!cueR.timer1 && cueR.timer4 && !cueR.timer5, 'question: a countdown only when data.until is set (the minute round passes none)');
+  await page.evaluate(async () => { const F = window.WAY_FIX, b = { ...F.slides[3][1] }; delete b.until; await SHOW('question', { ...b, onPhone: true, prompt: 'How many people in this room are wearing red underwear?' }, 'wheel', .3, 'none'); });
+  await sleep(1500);
+  await page.screenshot({ path: path.join(OUT, 'v2-phone-cue.png') });
+  await page.evaluate(async () => { const S = window.WAY.stage; await SHOW(...window.WAY_FIX.slides[4], 'none'); S.update({ onPhone: true, votePrompt: 'Which year next?' }); });
+  await sleep(1500);
+  const vp = await page.evaluate(() => { const e = document.querySelector('.onphone'), st = document.querySelector('.way-stage').getBoundingClientRect(), b = e.getBoundingClientRect(), k = st.width / 1280; return { text: e.textContent, top: e.classList.contains('top'), y1: (b.bottom - st.top) / k }; });
+  check(vp.text === 'Which year next?vote on your phone', 'phone cue: a reveal\'s next-item vote shows its prompt in the cue', vp.text);
+  check(vp.top && vp.y1 < 140, 'phone cue: on a spiral reveal it moves to the top, off the reveal line', `bottom at ${Math.round(vp.y1)} px`);
+  await page.screenshot({ path: path.join(OUT, 'v2-phone-cue-vote.png') });
+
+  // dialog placement: "System" stays top right and stacks; the ghost moves around, away from the text
+  const dp = await page.evaluate(async () => {
+    const S = window.WAY.stage, F = window.WAY_FIX, r = {};
+    const hit = (a, b) => a.x < b.x + b.w && b.x < a.x + a.w && a.y < b.y + b.h && b.y < a.y + a.h;
+    S.closeDialogs(); await new Promise(z => setTimeout(z, 400));
+    await SHOW(...F.slides[3], 'none');
+    S.dialogTitle = 'System';
+    const s1 = S.dialog({ text: 'Continue reading time in one direction?', buttons: ['Continue', 'Both directions'] });
+    const s2 = S.dialog({ text: 'Reality updated. 1 truth changed.', buttons: ['OK', 'Undo 2026'] });
+    r.sys = [s1.where, s2.where]; r.sysHit = hit(s1._box, s2._box); r.sysRight = s1._box.x + s1._box.w;
+    s1.close(); s2.close(); await new Promise(z => setTimeout(z, 400));
+    S.dialogTitle = 'ghost of 2026';
+    const slides = [[3, .3, 'k1'], [8, .6, 'k2'], [4, .95, 'k3']], hs = [];
+    r.each = [];
+    for (const [i, w, seed] of slides) {
+      const [a, d, m] = F.slides[i];
+      await SHOW(a, { ...d, counter: d.counter }, m, w, 'none');
+      await new Promise(z => setTimeout(z, 200));
+      const h = S.dialog({ text: ['I moved the question. You did not notice.', 'Reality updated. 1 truth changed.', 'That one was too easy. Shall we do it again?'][hs.length], buttons: ['OK', 'Undo 2026'], seed });
+      hs.push(h);
+      const av = S.debug().avoid.filter(t => !t.soft);
+      r.each.push({ slot: h.where.slot, tilt: h.tilt, w, title: h.spec.title, state: h.state(), clear: !av.some(t => hit(h._box, t)), box: h._box, hits: [h._box, ...av.filter(t => hit(h._box, t))] });
+      window.__shot = (window.__shot || 0) + 1;
+      await new Promise(z => setTimeout(z, 900));
+      await window.__snap?.(hs.length);
+    }
+    r.slots = [...new Set(r.each.map(e => e.slot))].length;
+    r.together = hs.every((a, i) => hs.every((b, j) => j <= i || !hit(a._box, b._box)));
+    r.stillClear = !S.debug().avoid.filter(t => !t.soft).some(t => hs.some(h => hit(h._box, t)));
+    window.__ghostDlgs = hs;
+    return r;
+  });
+  check(dp.sys[0].slot === 'top-right' && dp.sysRight === 1220 && !dp.sysHit, 'dialog: "System" stays in the top-right corner; a second one stacks below, not over it', JSON.stringify(dp.sys.map(x => [x.slot, x.y])));
+  check(dp.each.every(e => e.title === 'ghost of 2026' && e.state === 'ghost'), 'dialog: the title "ghost of 2026" is the ghost state');
+  check(dp.each.every(e => e.clear), 'dialog: each ghost dialog avoids the slide\'s main text, the label, the counter and the bar', dp.each.map(e => `${e.slot} ${e.clear ? '' : JSON.stringify(e.hits)}`).join(', '));
+  check(dp.slots >= 2, 'dialog: ghost dialogs appear in varied places', dp.each.map(e => e.slot).join(', '));
+  check(dp.each.every(e => Math.abs(e.tilt) >= 1.5 + 5.5 * e.w - 1e-6 && Math.abs(e.tilt) <= 2.3 + 5.5 * e.w + 1e-6) && Math.abs(dp.each[2].tilt) > Math.abs(dp.each[0].tilt),
+    'dialog: the ghost\'s tilt grows with w (seeded per dialog)', dp.each.map(e => `w ${e.w}: ${e.tilt.toFixed(1)}°`).join(', '));
+  check(dp.together && dp.stillClear, 'dialog: three persistent ghost dialogs stack without covering each other or the text');
+  await page.screenshot({ path: path.join(OUT, 'v2-dialogs-three.png') });
+  // the same seed gives the same place; a new slide with text under a dialog moves it
+  const dm = await page.evaluate(async () => {
+    const S = window.WAY.stage, F = window.WAY_FIX, hs = window.__ghostDlgs, hit = (a, b) => a.x < b.x + b.w && b.x < a.x + a.w && a.y < b.y + b.h && b.y < a.y + a.h;
+    await SHOW(...F.slides[2], 'none'); await new Promise(z => setTimeout(z, 1200));   // a round card: its title in the middle
+    const clear = !S.debug().avoid.filter(t => !t.soft).some(t => hs.some(h => !h.closed && hit(h._box, t)));
+    const apart = hs.every((a, i) => hs.every((b, j) => j <= i || !hit(a._box, b._box)));
+    // a crowded slide (three museum labels across the middle): the text stays uncovered; windows may overlap, title bars visible
+    await SHOW(...F.slides[9], 'none'); await new Promise(z => setTimeout(z, 1200));
+    const crowdClear = !S.debug().avoid.filter(t => !t.soft).some(t => hs.some(h => !h.closed && hit(h._box, t)));
+    const bars = hs.every((a, i) => hs.every((b, j) => j <= i || !hit(a._box, b._box) || Math.abs(a._box.y - b._box.y) >= 44));
+    return { clear, apart, crowdClear, bars };
+  });
+  await sleep(600);
+  await page.screenshot({ path: path.join(OUT, 'v2-dialogs-after-crowded.png') });
+  dm.centred = await page.evaluate(async () => {
+    const S = window.WAY.stage; S.closeDialogs(); await new Promise(z => setTimeout(z, 400));
+    const c = S.dialog({ text: 'center piece', buttons: ['Yes'], place: 'center' }); const ok = c.where.slot === 'center' && c.el.style.left === '50%';
+    c.close(); return ok;
+  });
+  check(dm.clear && dm.apart, 'dialog: after the next slide the open dialogs move off its text and still avoid each other');
+  check(dm.crowdClear && dm.bars, 'dialog: on a crowded slide the text stays uncovered; overlapping windows keep their title bars visible');
+  check(dm.centred, "dialog: place 'center' stays centred (set pieces)");
+  // three single ghost placements, one screenshot each
+  for (const [k, i, w, seed] of [[1, 3, .3, 'k1'], [2, 8, .6, 'k2'], [3, 4, .95, 'k3']]) {
+    await page.evaluate(async ([i, w, seed, k]) => {
+      const S = window.WAY.stage, [a, d, m] = window.WAY_FIX.slides[i];
+      S.closeDialogs(); await new Promise(z => setTimeout(z, 400));
+      await SHOW(a, d, m, w, 'none'); await new Promise(z => setTimeout(z, 200));
+      S.dialog({ text: ['I moved the question. You did not notice.', 'Reality updated. 1 truth changed.', 'That one was too easy. Shall we do it again?'][k - 1], buttons: ['OK', 'Undo 2026'], seed });
+    }, [i, w, seed, k]);
+    await sleep(1600);
+    await page.screenshot({ path: path.join(OUT, `v2-dialog-ghost-${k}.png`) });
+  }
+  await page.evaluate(() => window.WAY.stage.closeDialogs());
 
   // ---------- 5 · reload keeps the history, sigils and truths ----------
   await sleep(600);

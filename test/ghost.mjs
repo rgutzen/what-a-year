@@ -6,6 +6,9 @@
 // The fake stage follows js/stage/dialog.js: show() closes every closeOnShow dialog opened before it, and
 // `adv()` calls show() right after tl.advance(), as host.js does with round.start (review-3 #1).
 //
+// v2 (item 5b): TV-only presence dialogs stay until the conductor closes them; the fork's room vote has
+// 60 s and ends when everyone voted; the ghost's names come from content.ghost.titles.
+//
 // Covers: a presence haunt, a drop-fork through the room vote, a rewind that scores again, a veto
 // (exorcise), a timeout where the ghost chooses, the guard refusing what would break a dependency,
 // the reveal set piece (title bar → "2026"), and midnight.
@@ -24,7 +27,7 @@ function fakeHost({ autopilot = () => null, conductor = () => null, scale = SCAL
   const state = { players: {}, inputs: {}, answers: {} };
   for (const [i, n] of ['Ada', 'Bo', 'Cy', 'Di', 'Ed'].entries()) state.players['p' + i] = { pid: 'p' + i, name: n };
   const tl = new Timeline(createData(content.segments, { forks: content.forks || [] }), { hookTimeoutMs: 5000 });
-  const dialogs = [], alerts = [], logs = [], phoneDialogs = [];
+  const dialogs = [], alerts = [], logs = [], phoneDialogs = [], waits = [];
   let seq = 0, chosen = [];
   const waiters = new Map();
   const round = { chaosCalls: [], canChaos: () => ({ ok: true }), chaos(ctx, e) { this.chaosCalls.push(e); return { ok: true }; } };
@@ -39,6 +42,7 @@ function fakeHost({ autopilot = () => null, conductor = () => null, scale = SCAL
       return id;
     },
     wait(iid, { need, seconds }) {
+      waits.push({ iid, need, seconds, kind: state.inputs[iid]?.kind, t0: Date.now() });
       return new Promise(resolve => {
         const w = { need, resolve }; waiters.set(iid, w);
         setTimeout(() => { if (waiters.get(iid) === w) { waiters.delete(iid); resolve({ ...state.answers[iid] }); } }, seconds * 1000 * scale);
@@ -78,7 +82,7 @@ function fakeHost({ autopilot = () => null, conductor = () => null, scale = SCAL
     pickPlayer() { const all = Object.keys(state.players); const pool = all.filter(p => !chosen.includes(p)); const pid = (pool.length ? pool : all)[0]; chosen.push(pid); return pid; },
     save() {}, log: (...a) => logs.push(a.join(' ')),
   };
-  return { api, tl, state, dialogs, alerts, logs, phoneDialogs, round };
+  return { api, tl, state, dialogs, alerts, logs, phoneDialogs, round, waits };
 }
 const tapButton = b => inp => (inp.kind === 'dialog' && inp.to ? inp.to.map(pid => [pid, { button: b }, 20]) : null);
 // The chosen phone taps button b; the room votes for the given options in order, one phone each.
@@ -100,8 +104,11 @@ async function playItems(tl, ids, gap = 700) { for (const it of ids) { const run
   const h1a = H.dialogs.find(d => d.spec.text === 'Results loaded before the game.');
   check(!!h1a, 'presence: H1a shows on the TV when THE END enters');
   check(h1a && !h1a.closed && h1a.seq === 1, 'presence: the enter dialog opens after the segment\'s first slide, so that slide does not close it (review-3 #1)', h1a ? `seq ${h1a.seq}, closed ${h1a.closed}` : 'none');
-  await sleep(120);
-  check(h1a?.closed && h1a.closedAt - h1a.openedAt >= 8000 * SCALE * 0.9, 'presence: it closes after its 8 s (scaled), not at once', h1a ? `${h1a.closedAt - h1a.openedAt} ms` : '');
+  await sleep(200);                                      // far beyond the old 8 s (scaled: 80 ms)
+  H.api.stage.show();                                    // and a new slide shows
+  check(h1a && !h1a.closed && !h1a.spec.autoClose && !h1a.closeOnShow, 'v2 note 5: the TV-only presence H1a stays after its 8 s and after the next slide (no autoClose, no closeOnShow)', h1a ? `closed ${h1a.closed}` : '');
+  check(g.openDialogs().length === 1 && g.openDialogs()[0].text === h1a?.spec.text, 'v2 note 5: the ghost lists it as an open TV-only dialog (the conductor\'s "close ghost dialogs (n)")', JSON.stringify(g.openDialogs()));
+  check(g.closeDialogs() === 1 && h1a?.closed && g.openDialogs().length === 0, 'v2 note 5: closeDialogs() closes it (the conductor button, the key d)');
   check(H.alerts.length === 0 && H.phoneDialogs.length === 0, 'presence: no offer, no conductor alert, no phone');
   H.state.players.p9 = { pid: 'p9', name: 'Late' };
   H.tl.signal('join', { pid: 'p9', count: 2 }); await sleep(50);
@@ -125,6 +132,22 @@ async function playItems(tl, ids, gap = 700) { for (const it of ids) { const run
   // the second pair is still open, the first is decided
   check(!H.tl.forkOptions().some(p => p.includes('year')) && H.tl.forkOptions().some(p => p.includes('consensus')), 'fork: a decided pair is not offered again; the other pair still is');
   g.stop();
+}
+
+// ---------- 2a · v2: the room vote has 60 s and ends as soon as everyone voted ----------
+{
+  const H = fakeHost({ autopilot: tapAndVote(0, ['thennow', 'thennow', 'year', 'thennow', 'thennow']) });   // all 5 vote
+  const g = await createGhost(H.api, { scale: SCALE, midnightAt: Infinity });
+  await goTo(H.tl, 'red-asked', H.api.stage);
+  const t0 = Date.now(); await adv(H);
+  const w = H.waits.find(x => x.kind === 'group-choice');
+  const offerWait = H.waits.find(x => x.kind === 'dialog' && x.need === 1 && x.seconds === 30);
+  check(w?.seconds === 60 && w.need === 5, 'v2: the fork\'s room vote waits 60 s for all five players', JSON.stringify(w));
+  check(!!offerWait, 'v2: the offer itself keeps its strict 30 s (user ruling)');
+  check(H.tl.data.dropped.join() === 'year' && Date.now() - t0 < 60000 * SCALE, 'v2: with everyone voted it ends early and drops Year', `${Date.now() - t0} ms (60 s scaled = ${60000 * SCALE} ms)`);
+  g.stop();
+  const tl2 = new Timeline(createData(content.segments, { forks: content.forks || [] }));
+  check(tl2.hookTimeoutMs >= 30000 + 60000 + 2 * 3000, 'v2: the exit-hook cap fits a 30 s offer plus a 60 s vote', `${tl2.hookTimeoutMs} ms`);
 }
 
 // ---------- 2b · fork ties: the ghost's choice (STORY §4.5.4: Then/Now for H3b, Consensus for H8c) ----------
@@ -268,13 +291,13 @@ async function playItems(tl, ids, gap = 700) { for (const it of ids) { const run
   check(H.api.stage.dialogTitle === 'System', 'reveal: before Round 4 the title bar is "System"', H.api.stage.dialogTitle);
   await goTo(H.tl, 'ghosts', H.api.stage);              // H7a: introduce
   await sleep(400);
-  check(H.api.stage.dialogTitle === '2026', 'reveal: after Round 4 opens, the title bar is "2026"', H.api.stage.dialogTitle);
+  check(H.api.stage.dialogTitle === content.ghost.titles.named, `reveal: after Round 4 opens, the title bar is "${content.ghost.titles.named}" (content.ghost.titles.named)`, H.api.stage.dialogTitle);
   check(H.phoneDialogs.some(i => !i.to && /introduce/.test(i.spec.text)), 'reveal: the introduction reaches every phone');
   check(H.dialogs.some(d => d.lines.includes(content.ghost.reveal.onNo)), 'reveal: a [No] tap gets "I\'m staying anyway"');
   clock = Date.parse('2027-01-01T00:00:01');
   await sleep(1300);
   const hungDlg = H.dialogs.find(d => /not responding/.test(d.spec.title || ''));
-  check(g.title() === '2026 (not responding)' && !!hungDlg, 'midnight: 2026 stops responding at 00:00');
+  check(g.title() === content.ghost.titles.closed && !!hungDlg, 'midnight: 2026 stops responding at 00:00', g.title());
   check(hungDlg?.spec.text === content.ghost.midnight.tv.then && hungDlg.closed, 'midnight: the TV dialog becomes "2026 has closed." and closes (review-3 #6)', JSON.stringify(hungDlg?.spec.text));
   check(!H.phoneDialogs.some(i => !i.to && /Let it go/.test((i.spec.buttons || []).join())), 'midnight: the phones\' [Let it go] is js/midnight.js\'s, not a ghost overlay (review-3 #5)');
   g.stop();
@@ -288,7 +311,7 @@ async function playItems(tl, ids, gap = 700) { for (const it of ids) { const run
   await goTo(H.tl, 'ghosts', H.api.stage);
   await sleep(2 * 1000 * S + 250);   // H7a's 2 s delay, then the first tap at 20 ms
   const steps = H.phoneDialogs.filter(i => !i.to);
-  check(steps.length >= 2 && /ghost of 2026/.test(steps[1].spec.text) && H.api.stage.dialogTitle === '2026', 'reveal: one phone\'s tap brings step 2 at once (4 s would be 400 ms here)', `${steps.length} all-phone dialogs`);
+  check(steps.length >= 2 && /ghost of 2026/.test(steps[1].spec.text) && H.api.stage.dialogTitle === content.ghost.titles.named, 'reveal: one phone\'s tap brings step 2 at once (4 s would be 400 ms here)', `${steps.length} all-phone dialogs`);
   g.stop();
 }
 

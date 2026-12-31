@@ -81,7 +81,7 @@ html, body { background: #07040d; }
 .label { position: absolute; top: 24px; left: 28px; right: 200px; font: 600 18px var(--display); letter-spacing: .3em; opacity: .8; z-index: 8; text-transform: uppercase;
   white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 /* The lying counter: quiet at first, more insistent as w rises. */
-.meta { position: absolute; right: 26px; bottom: 20px; text-align: right; max-width: 620px; z-index: 8; color: var(--ochre); line-height: 1.5;
+.meta { position: absolute; right: 26px; bottom: 34px; text-align: right; max-width: 620px; z-index: 8; color: var(--ochre); line-height: 1.5;
   font: italic calc(17px + 5px * var(--w)) var(--display); opacity: calc(.6 + .4 * var(--w)); }
 .w-high .now .meta { animation: insist 9s ease-in-out infinite; }
 .dim { opacity: .6; }
@@ -136,7 +136,7 @@ html, body { background: #07040d; }
 .ghost.dimmed { opacity: .3; }
 .ghost.focus { z-index: 6; border-color: var(--ochre); box-shadow: 0 0 60px rgba(217,164,65,.35); animation: arrive .9s var(--land) both; }
 .ghost.focus b { width: 56px; height: 56px; font-size: 30px; }
-.guess-marks { position: absolute; left: 28px; bottom: 22px; font: 15px/1.5 var(--body); opacity: .8; z-index: 8; display: flex; flex-wrap: wrap; gap: 4px 14px; max-width: 640px; }
+.guess-marks { position: absolute; left: 28px; bottom: 36px; font: 15px/1.5 var(--body); opacity: .8; z-index: 8; display: flex; flex-wrap: wrap; gap: 4px 14px; max-width: 640px; }
 .guess-marks span { color: var(--bone); }
 .answer.late, .decree.late { animation: rise 1.2s var(--land) 1.4s both; }
 .options { display: flex; gap: 22px; justify-content: center; align-items: flex-end; margin-top: 26px; height: 250px; }
@@ -214,6 +214,58 @@ html, body { background: #07040d; }
 .sysdlg[data-state="hung"]::after { content: ''; position: absolute; inset: 34px 0 0; background: rgba(255,255,255,.42); pointer-events: none; }
 .sysdlg.flicker .bar { background: linear-gradient(90deg, var(--earth), #7e2419); color: var(--bone); }
 
+/* ---------- v2: the progress of the evening, bottom edge (stage/index.js progressSVG) ---------- */
+.progress { position: absolute; left: 0; right: 0; bottom: 0; height: 40px; z-index: 20; pointer-events: none; opacity: 0; transition: opacity 1.2s; }
+.progress.on { opacity: .92; }
+.progress svg { display: block; overflow: visible; }
+.progress .mk { transition: opacity .6s; }
+.progress .mk.current .halo { transform-box: fill-box; transform-origin: center; animation: halo 10s ease-in-out infinite; }
+.progress .mk.current { filter: drop-shadow(0 0 5px rgba(239,228,207,.55)); }
+.progress .mk.next { opacity: .8; }
+.way-root[data-archetype="midnight"] .progress.on { opacity: .3; }   /* the hush: the evening steps back */
+.mode-droste .progress .halo { animation-play-state: paused; }   /* in droste time stops */
+
+/* ---------- v2: answer on your phone (data.onPhone) ---------- */
+.way-root[data-onphone="1"] .now > .slide > .meta { max-width: 400px; }   /* the counter wraps right of the cue */
+.onphone.top { bottom: auto; top: 62px; }   /* a spiral reveal keeps its bottom line; the cue goes to the top */
+.onphone.top.on { animation-name: cue-in-top; }
+.onphone { position: absolute; left: 50%; bottom: 48px; translate: -50% 0; z-index: 21; display: none; align-items: center; gap: 14px;
+  padding: 9px 26px 9px 16px; border-radius: 40px; background: rgba(18,11,31,.82); box-shadow: 0 0 0 1.5px rgba(217,164,65,.6), 0 8px 30px rgba(0,0,0,.45);
+  font: italic 27px/1.15 var(--display); color: var(--bone); white-space: nowrap; pointer-events: none; }
+.onphone.on { display: flex; animation: cue-in 900ms var(--land) both; }
+.onphone .phone-glyph { width: 30px; height: 44px; flex: 0 0 auto; overflow: visible; }
+.onphone .ping { animation: breath 10s ease-in-out infinite; }
+.onphone b { font-weight: 700; font-style: normal; color: var(--ochre); margin-right: 12px; }
+.mode-droste .onphone .ping { animation-play-state: paused; }
+
+/* ---------- v2: the year ring (scoreboard, The End, The Beginning) ---------- */
+.year-ring { position: absolute; inset: 0; width: 100%; height: 100%; overflow: visible; pointer-events: none; }
+.year-ring .month { font: italic 19px var(--display); fill: var(--ochre); letter-spacing: .04em; }
+.way-root[data-archetype="scoreboard"] .wheelbox .moons, .way-root[data-archetype="the-end"] .wheelbox .moons,
+.way-root[data-archetype="beginning"] .wheelbox .moons { opacity: 0; }   /* the ring's months replace the moons */
+.ring-trails { position: absolute; inset: 0; width: 100%; height: 100%; pointer-events: none; }
+.ring-trails path { fill: none; stroke: var(--teal); stroke-width: 5; stroke-linecap: round; stroke-opacity: .7; stroke-dasharray: 1; stroke-dashoffset: 0; }
+.ring-trails path.trail-in { stroke-dashoffset: 1; animation: drawon 1.8s var(--land) .6s forwards; }
+.sg small b { display: block; font: 600 15px var(--body); color: var(--bone); }
+.sg small em { display: block; font: italic 14px var(--display); color: var(--ochre); text-align: center; }
+.sg small:has(b) { text-align: center; line-height: 1.15; opacity: 1; text-shadow: 0 1px 6px rgba(10,6,18,.95); }
+.sg.moved > svg { filter: drop-shadow(0 0 8px rgba(45,226,196,.9)); }
+.sg.moved::after { content: ''; position: absolute; inset: -7px; border-radius: 50%; border: 2px solid var(--teal); box-shadow: 0 0 14px rgba(45,226,196,.5); }
+.sg.moved small b { color: var(--teal); }
+.sg.still-here { opacity: .72; }
+.moved-tag { position: absolute; translate: 0 -50%; font: 700 18px var(--display); color: var(--teal); white-space: nowrap; z-index: 3;
+  text-shadow: 0 1px 8px rgba(10,6,18,.95); animation: rise .9s var(--land) 1.6s both; }
+.board-text { padding-top: 96px; }
+.board-text h2 { font-size: 46px; }
+.sg small em i.plus { font: 700 15px var(--display); font-style: normal; color: var(--teal); margin-left: 6px; }
+.score-rule { font-size: 26px; margin: 10px 0 6px; }
+.score-sub { font: 18px var(--body); opacity: .75; }
+.score-legend { margin-top: 14px; font: 16px var(--body); color: var(--teal); display: flex; gap: 8px; align-items: center; justify-content: center; }
+.score-legend b { font: 700 16px var(--display); margin-left: 6px; }
+.score-legend i { width: 12px; height: 12px; border-radius: 50%; border: 2px solid var(--teal); box-shadow: 0 0 8px rgba(45,226,196,.6); }
+.ring-start { position: absolute; left: 640px; top: 50px; translate: -50% 0; font: italic 16px var(--display); color: var(--bone); opacity: .75; white-space: nowrap; }
+.points { margin: 18px 0 0; font-size: 24px; }
+
 /* ---------- keyframes ---------- */
 @keyframes spin { to { transform: rotate(360deg); } }
 @keyframes breath { 0%, 100% { opacity: .25; } 50% { opacity: .8; } }
@@ -226,6 +278,9 @@ html, body { background: #07040d; }
 @keyframes sheen { to { background-position: 300% 0; } }
 @keyframes flip { from { transform: rotateY(180deg); } }
 @keyframes pop { from { opacity: 0; translate: 0 -12px; scale: .96; } }
+@keyframes halo { 0%, 100% { opacity: .35; scale: 1; } 50% { opacity: .95; scale: 1.25; } }
+@keyframes cue-in { from { opacity: 0; translate: -50% 14px; } }
+@keyframes cue-in-top { from { opacity: 0; translate: -50% -14px; } }
 @keyframes insist { 0%, 100% { letter-spacing: 0; } 50% { letter-spacing: .035em; } }
 
 @media (prefers-reduced-motion: reduce) {

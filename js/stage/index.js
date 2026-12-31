@@ -5,6 +5,10 @@
 //   createStage(root, {joinUrl, qr, content}) → stage
 //   stage.show(archetype, data, mode, w, transition) → Promise   (resolves when the transition ends)
 //   stage.update(patch)    stage.dialog(spec) → {clicked, close, …}    stage.counter(text)    stage.setW(w)
+//   stage.progress({segments: [{id, label, title, state}], at})   v2: the evening's marks, on every slide
+//
+// v2 (SPECS §5, 5c): data.onPhone (true or a string) on any slide shows the "answer on your phone"
+// cue; the stage chooses where a dialog appears (dialog.js); archetype 'scoreboard'.
 //
 // Beyond the contract (optional; nothing depends on them):
 //   stage.prophecy(pid)        the prophesied sigil carries a planet from now on (also: any data.prophecy)
@@ -49,8 +53,10 @@ export async function createStage(root, { joinUrl = '', qr = '', content = {}, s
     + `<div class="way-fit"><div class="way-stage mode-wheel">`
     + `<canvas class="plasma" width="96" height="54"></canvas><div class="wheelbox"></div>`
     + `<div class="cam"><div class="history"></div><div class="scrim"></div><div class="now"></div></div>`
+    + `<div class="onphone" aria-live="polite"></div><div class="progress" aria-hidden="true"></div>`
     + `<div class="fx"></div><div class="dlg-layer"></div></div></div>`;
   const $ = s => root.querySelector(s);
+  const progEl = $('.progress'), cueEl = $('.onphone');
   const fitEl = $('.way-fit'), stageEl = $('.way-stage'), nowL = $('.now'), histL = $('.history'), cam = $('.cam'), fx = $('.fx');
   const turb = $('feTurbulence'), disp = $('feDisplacementMap');
 
@@ -253,6 +259,121 @@ export async function createStage(root, { joinUrl = '', qr = '', content = {}, s
     wheel.set({ lit, truths: mem.truths, section: mem.section });
   }
 
+  // ---------- v2: the progress of the whole evening, along the bottom edge ----------
+  // One mark per segment on a shallow arc (a slice of an orbit), DESIGN §4 in miniature: done marks
+  // are filled ochre moons, the current one is lit bone with a breathing halo, the ones to come are
+  // hollow, a dropped one is struck through in red earth, a replay is a small teal mark inserted where
+  // it plays, tied back to the segment it repeats by a thin loop. A gap separates the sections.
+  let prog = null;
+  function progressSVG({ segments = [], at = -1 } = {}) {
+    const list = segments.filter(Boolean);
+    if (!list.length) return '';
+    const base = id => String(id || '').replace(/~\d+$/, '');
+    const atIdx = typeof at === 'number' ? at : list.findIndex(x => x.id === at);
+    const marks = list.map((x, i) => {
+      const replay = x.state === 'replay' || /~\d+$/.test(String(x.id || ''));
+      let st = i === atIdx || x.state === 'current' ? 'current' : x.state === 'replay' ? 'next' : x.state || 'next';
+      if (!['done', 'current', 'next', 'dropped'].includes(st)) st = 'next';
+      return { x: 0, id: String(x.id || ''), st, replay, section: segById(base(x.id))?.section };
+    });
+    const STEP = 30, GAP = 18; let pos = 0;
+    marks.forEach((m, i) => {
+      if (i) pos += m.replay || marks[i - 1].replay ? STEP * .8 : STEP;
+      if (i && !m.replay && m.section && marks[i - 1].section && m.section !== marks[i - 1].section && !marks[i - 1].replay) pos += GAP;
+      m.x = pos;
+    });
+    const half = pos / 2, X0 = 640 - half, Y = 26, span = half + 60;
+    const yAt = x => Y - 7 * (1 - ((x - 640) / span) ** 2);
+    marks.forEach(m => { m.x += X0; m.y = yAt(m.x); });
+    const f = v => v.toFixed(1);
+    let line = ''; for (let k = 0; k <= 40; k++) { const x = X0 - 40 + (pos + 80) * k / 40; line += (k ? 'L' : 'M') + f(x) + ',' + f(yAt(x)); }
+    const cur = marks.find(m => m.st === 'current'), lastDone = [...marks].reverse().find(m => m.st === 'done');
+    const reach = cur || lastDone;
+    let walked = '';
+    if (reach) for (let k = 0; k <= 30; k++) { const x = X0 - 40 + (reach.x - X0 + 40) * k / 30; walked += (k ? 'L' : 'M') + f(x) + ',' + f(yAt(x)); }
+    let s = `<svg viewBox="0 0 1280 40" width="1280" height="40"><defs><linearGradient id="prog-fade" x1="0" x2="1"><stop offset="0" stop-color="${'#efe4cf'}" stop-opacity="0"/><stop offset=".12" stop-color="#efe4cf" stop-opacity=".28"/><stop offset=".88" stop-color="#efe4cf" stop-opacity=".28"/><stop offset="1" stop-color="#efe4cf" stop-opacity="0"/></linearGradient></defs>`
+      + `<path class="orbit" d="${line}" fill="none" stroke="url(#prog-fade)" stroke-width="1.2" stroke-dasharray="2 5"/>`
+      + (walked ? `<path class="walked" d="${walked}" fill="none" stroke="#d9a441" stroke-opacity=".55" stroke-width="1.6"/>` : '');
+    marks.forEach((m, i) => {
+      if (!m.replay) return;
+      const src = marks.slice(0, i).reverse().find(o => !o.replay && o.id === base(m.id));
+      if (!src) return;
+      const dx = m.x - src.x, hgt = Math.min(15, 6 + Math.abs(dx) * .05);
+      s += `<path class="loop" d="M${f(src.x)},${f(src.y - 6)} C${f(src.x + dx * .25)},${f(src.y - 6 - hgt)} ${f(m.x - dx * .25)},${f(m.y - 6 - hgt)} ${f(m.x)},${f(m.y - 5)}" fill="none" stroke="#2de2c4" stroke-opacity=".6" stroke-width="1.3" stroke-dasharray="3 3"/>`;
+    });
+    for (const m of marks) {
+      const ink = m.replay ? '#2de2c4' : '#d9a441', r = m.replay ? 4 : 5.2;
+      s += `<g class="mk ${m.st}${m.replay ? ' replay' : ''}" data-id="${esc(m.id)}" data-state="${m.st}${m.replay ? ' replay' : ''}" transform="translate(${f(m.x)} ${f(m.y)})">`;
+      if (m.st === 'done') s += `<circle r="${r}" fill="${ink}"/>`;
+      else if (m.st === 'current') s += `<circle class="halo" r="${m.replay ? 9 : 11}" fill="none" stroke="${ink}" stroke-width="1.6"/><circle r="${m.replay ? 5 : 6.4}" fill="#efe4cf"/><circle r="${m.replay ? 2 : 2.6}" fill="${ink}"/>`;
+      else if (m.st === 'dropped') s += `<circle r="${r}" fill="none" stroke="#efe4cf" stroke-opacity=".4" stroke-width="1.4"/><line class="strike" x1="-8" y1="5" x2="8" y2="-5" stroke="#b8432f" stroke-width="2.4" stroke-linecap="round"/>`;
+      else s += `<circle r="${r - .4}" fill="none" stroke="${ink}" stroke-opacity=".7" stroke-width="1.4"/>`;
+      s += `</g>`;
+    }
+    return s + `</svg>`;
+  }
+  function progress(p) {
+    prog = p && Array.isArray(p.segments) ? { segments: p.segments.map(x => ({ ...x })), at: p.at } : null;
+    progEl.innerHTML = prog ? progressSVG(prog) : '';
+    progEl.classList.toggle('on', !!progEl.innerHTML);
+    relayoutSoon();
+  }
+
+  // ---------- v2: the cue to answer on the phone (data.onPhone) ----------
+  const PHONE = `<svg class="phone-glyph" viewBox="0 0 40 60" aria-hidden="true"><rect x="5" y="3" width="30" height="54" rx="6" fill="none" stroke="#efe4cf" stroke-width="3"/>`
+    + `<rect x="10" y="10" width="20" height="34" rx="2" fill="#d9a441" fill-opacity=".85"/><circle cx="20" cy="50" r="2.4" fill="#efe4cf"/><path class="ping" d="M40 14 q6 6 0 12 M44 9 q11 11 0 22" fill="none" stroke="#2de2c4" stroke-width="2.4" stroke-linecap="round"/></svg>`;
+  let cueKey = '';
+  const CUE_TOP = new Set(['spiral']);   // slides whose own words sit at the bottom
+  function cue(d, arch = cur?.archetype) {
+    const on = d && d.onPhone != null && d.onPhone !== false && d.onPhone !== '';
+    const text = !on ? '' : typeof d.onPhone === 'string' ? d.onPhone : d.votePrompt ? 'vote on your phone' : 'answer on your phone';
+    const extra = on && d.votePrompt ? String(d.votePrompt) : '';
+    const key = on ? text + '|' + extra + '|' + CUE_TOP.has(arch) : '';
+    if (key === cueKey) return;
+    cueKey = key;
+    cueEl.innerHTML = on ? `${PHONE}<span>${extra ? `<b>${esc(extra)}</b>` : ''}${esc(text)}</span>` : '';
+    cueEl.classList.toggle('on', on); cueEl.classList.toggle('top', CUE_TOP.has(arch));
+    root.dataset.onphone = on ? '1' : '';
+    relayoutSoon();
+  }
+
+  // ---------- v2: what a ghost dialog must not cover (stage px, 1280×720) ----------
+  function boxIn(el) {
+    let x = 0, y = 0, n = el;
+    while (n && n !== stageEl) { x += n.offsetLeft || 0; y += n.offsetTop || 0; n = n.offsetParent; }
+    return { x, y, w: el.offsetWidth, h: el.offsetHeight };
+  }
+  // Hard: the words on the slide (headline, prompt, kickers, option labels, cards, the label, the
+  // counter, the cue, the bar). Soft (soft: true): the rest of the main block (stacks of sigils, the
+  // empty height of an options row); a dialog may cover those when nothing else is free.
+  function textRect(el) {
+    try {
+      const rg = document.createRange(); rg.selectNodeContents(el);
+      const b = rg.getBoundingClientRect(), st = stageEl.getBoundingClientRect(), k = st.width / 1280 || 1;
+      if (b.width > 0 && b.height > 0) return { x: (b.left - st.left) / k, y: (b.top - st.top) / k, w: b.width / k, h: b.height / k };
+    } catch { /* fall through */ }
+    return boxIn(el);
+  }
+  const HARD = ':scope > .center h1, :scope > .center h2, :scope > .center .kicker, :scope > .center .score-sub, :scope > .center .score-legend, :scope > .center .opt span, '
+    + ':scope > .center .labelcard, :scope > .center .card, :scope > .center .pair > div, :scope > .center .qr, :scope > .closest, :scope > .moved-tag, :scope > .ring-start, :scope > .count, :scope > .guess-marks';
+  function avoidRects() {
+    const out = [], sl = nowL.lastElementChild;
+    if (sl) {
+      for (const el of sl.querySelectorAll(HARD)) if (el.offsetWidth && el.textContent.trim() || el.matches('.card, .labelcard, .qr')) out.push(el.matches('h1, h2, .kicker, .score-sub, .opt span') ? textRect(el) : boxIn(el));
+      for (const el of sl.querySelectorAll(':scope > .center > div')) if (el.offsetWidth) out.push({ ...boxIn(el), soft: true });
+      const lab = sl.querySelector(':scope > .label');
+      if (lab?.textContent) out.push({ x: 28, y: 22, w: Math.min(lab.offsetWidth || 1000, lab.textContent.length * 16 + 20), h: 30 });
+      const meta = sl.querySelector(':scope > .meta');
+      if (meta?.textContent) out.push(boxIn(meta));
+      if (sl.querySelector(':scope > .orbit-timer')) out.push({ x: 1130, y: 40, w: 110, h: 110 });
+    }
+    if (cueEl.classList.contains('on') && cueEl.firstElementChild) out.push(boxIn(cueEl));
+    if (progEl.classList.contains('on')) out.push({ x: 300, y: 690, w: 680, h: 30 });
+    return out.map(r => ({ ...r, x: Math.round(r.x), y: Math.round(r.y), w: Math.round(r.w), h: Math.round(r.h) }));
+  }
+  let relayTimer = null;
+  const relayoutSoon = () => { clearTimeout(relayTimer); relayTimer = setTimeout(() => { try { dlg.relayout(); } catch (e) { console.warn('stage: relayout', e); } }, 60); };
+
   // ---------- show: committed at once, animated one at a time ----------
   // show() resolves as soon as the slide is committed, not when its animation ends: host.js awaits
   // ctx.show inside conductor steps, and a 4 s dive must not swallow the next tap. The animations
@@ -275,17 +396,20 @@ export async function createStage(root, { joinUrl = '', qr = '', content = {}, s
     root.dataset.archetype = e.archetype;
     const oldEl = nowL.firstElementChild, newEl = makeSlide(e, true);
     [...nowL.children].slice(1).forEach(c => c.remove());   // an interrupted transition left extras
-    cur = e; req.rendered = true; record(prev);
+    cur = e; req.rendered = true; record(prev); cue(e.data, e.archetype);
     busy = true;
     try { await TX[name]({ oldEl, newEl, entry: e }); }
     catch (err) { console.warn('stage: transition', name, err); nowL.innerHTML = ''; nowL.append(newEl); settle(e); }
     finally { busy = false; cam.getAnimations().forEach(a => a.cancel()); fx.innerHTML = ''; }
     [...nowL.children].filter(c => c !== newEl).forEach(c => c.remove());
+    relayoutSoon();
     persist();
   }
   function show(archetype, data = {}, mode = 'wheel', wv = 0, transition = null) {
     data = data && typeof data === 'object' ? data : {};
-    const e = { archetype, data: { ...data }, mode: mode === 'droste' ? 'droste' : 'wheel', w: clamp01(wv ?? cur?.w ?? 0), seg: segIdOf(data), t: Date.now() };
+    let wq = clamp01(wv ?? cur?.w ?? 0);
+    if (archetype === 'scoreboard') wq = Math.min(wq, .35);   // v2: the scoreboard is read from the sofa; the plasma stays calm under it
+    const e = { archetype, data: { ...data }, mode: mode === 'droste' ? 'droste' : 'wheel', w: wq, seg: segIdOf(data), t: Date.now() };
     if (e.archetype === 'threshold' && !e.data.qr) e.data.qr = qr;
     absorb(e.data);
     const req = latest = { entry: e, transition, seq: ++seq, rendered: false };
@@ -302,6 +426,7 @@ export async function createStage(root, { joinUrl = '', qr = '', content = {}, s
     cur.data = { ...cur.data, ...patch };
     absorb(patch);
     if (patch.decree || patch.truths || patch.truth || patch.lit != null) wheelFor(cur);
+    if ('onPhone' in patch || 'votePrompt' in patch) cue(cur.data);
     const el = [...nowL.children].at(-1);
     if (!el) return;
     const old = new Map([...el.querySelectorAll('[data-key]')].map(n => [n.dataset.key, n]));
@@ -313,11 +438,12 @@ export async function createStage(root, { joinUrl = '', qr = '', content = {}, s
       if (o && o.style.left && (o.style.left !== n.style.left || o.style.top !== n.style.top)) { moved.push([n, n.style.left, n.style.top]); n.style.left = o.style.left; n.style.top = o.style.top; }
     }
     if (moved.length) { el.getBoundingClientRect(); for (const [n, l, t] of moved) { n.style.left = l; n.style.top = t; } }
+    relayoutSoon();
     persist();
   }
 
   // ---------- the System dialog and the lying counter ----------
-  const dlg = createDialogs($('.dlg-layer'), { getW, reduced: REDUCED, defaultTitle: () => stage.dialogTitle, seq: () => seq });
+  const dlg = createDialogs($('.dlg-layer'), { getW, reduced: REDUCED, defaultTitle: () => stage.dialogTitle, seq: () => seq, avoid: avoidRects });
   function counter(text) {
     if (latest && !latest.rendered) { latest.entry.data = { ...latest.entry.data, counter: text || '' }; return; }
     if (cur) cur.data = { ...cur.data, counter: text || '' };
@@ -331,7 +457,8 @@ export async function createStage(root, { joinUrl = '', qr = '', content = {}, s
   const stage = {
     archetypes: ARCHETYPE_NAMES, transitions: TX_NAMES, durations: DURATIONS,
     dialogTitle: 'System',      // the title a dialog gets when its spec has none (3a sets "2026" after the reveal)
-    show, update, counter, setW,
+    show, update, counter, setW, progress,
+    progressData: () => prog && JSON.parse(JSON.stringify(prog)),
     dialog: spec => dlg.dialog(spec),
     dialogs: () => dlg.open(),
     closeDialogs: () => dlg.closeAll(),
@@ -342,7 +469,8 @@ export async function createStage(root, { joinUrl = '', qr = '', content = {}, s
     current: () => cur && { archetype: cur.archetype, data: cur.data, mode: cur.mode, w: cur.w, seg: cur.seg },
     history: () => mem.past.map(e => ({ archetype: e.archetype, seg: e.seg, mode: e.mode, t: e.t })),
     debug: () => ({ busy, pending, lastTx, shows, w, mode: root.dataset.mode, depth: +root.dataset.depth || 0, truths: [...mem.truths],
-      prophecy: mem.prophecy, section: mem.section, plasmaFrames: field.frames(), dialogs: dlg.open().length }),
+      prophecy: mem.prophecy, section: mem.section, plasmaFrames: field.frames(), dialogs: dlg.open().length,
+      cue: cueKey, avoid: avoidRects(), placed: dlg.open().map(h => ({ id: h.id, title: h.spec.title, state: h.state(), where: h.where, tilt: h.tilt, box: h._box || null })) }),
     reset() { mem = { past: [], segMem: {}, truths: [], prophecy: null, sigils: {}, section: 0 }; try { storage?.removeItem(KEY); } catch { /* ignore */ } },
   };
   return stage;

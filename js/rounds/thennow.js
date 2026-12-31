@@ -6,7 +6,7 @@
 // Chaos 'present-first' (H6b): the next crossed pair reads "Now it is true that I … On the 1st of
 // January 2026, it was true that I …".
 import { crossPairs, pairSentence, equalAwards } from '../scoring.js';
-import { show, resumeView, roundCard, counter, phoneVoice, playerPids, manualOr, override, effectOf, ok, no, revealStep } from './_lib.js';
+import { show, resumeView, roundCard, counter, phoneVoice, playerPids, manualOr, override, effectOf, ok, no, revealStep, guideSeconds, phoneCue } from './_lib.js';
 
 const entriesOf = ctx => Object.entries(ctx.store.input ? ctx.answers(ctx.store.input) : {}).map(([pid, v]) => ({
   pid, then: v?.fields?.then ?? '', now: v?.fields?.now ?? '', private: !!v?.private }));
@@ -28,12 +28,12 @@ const mod = {
     const st = ctx.store;
     if (st.phase === 'card') {
       const p = ctx.seg.phone?.write || {};
-      const secs = p.seconds ?? 120;
+      const secs = guideSeconds(p.seconds ?? 120);
       const fields = (p.fields || []).map((f, i) => ({ ...f, voice: phoneVoice(ctx, i ? 'second' : 'first') }));
       st.input = ctx.ask('longtext', { prompt: p.prompt, fields, private: p.private ?? { label: 'Only for me' } }, { seconds: secs });
       st.phase = 'write';
       counter(ctx);
-      await show(ctx, 'question', { prompt: ctx.seg.tv?.prompt, input: st.input, count: 0, total: ctx.players().length, until: ctx.now() + secs * 1000 });
+      await show(ctx, 'question', { prompt: p.prompt || ctx.seg.tv?.prompt, input: st.input, onPhone: phoneCue(ctx), count: 0, total: ctx.players().length, until: ctx.now() + secs * 1000 });
       return;
     }
     if (st.phase === 'write') return revealStep(ctx, mod);

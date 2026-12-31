@@ -5,6 +5,10 @@
 // verbatim (every quoted string and table cell of STORY §3, §4.1–4.5 occurs in the content, and every
 // haunt-point id of §4.5 and §4.4 is in content/ghost.js), that fixed clock times became tokens, and that
 // retired ids do not appear.
+// Version 2 (SPECS §5, item 5a): a question shows the same words on the TV and the phone; prompts ≤ 15 words,
+// TV reveal lines ≤ 13 words (the contract's "~12"), phone voice lines ≤ 12; every phone input ≥ 60 s; Red asks
+// only yes/no at #3 and the scored count at #8; the Prophecy states the scoring in one line; the ghost is
+// named "ghost of 2026"; nothing a player sees before a year reveal names the item's category.
 
 import fs from 'node:fs';
 import path from 'node:path';
@@ -55,23 +59,25 @@ ok('forks are the two pairs of SPECS §G', JSON.stringify(content.forks) === JSO
 
 console.log('decks (STORY §4.1–4.3)');
 const yr = content.decks.year, cs = content.decks.consensus, orc = content.decks.oracle;
-const s41 = section('### 4.1', '### 4.2').filter(l => /^\| (P|S|U)\d/.test(l) && cells(l).length === 4);
-const s42 = section('### 4.2', '### 4.3').filter(l => /^\| C\d/.test(l));
+const s41all = section('### 4.1', '### 4.2'), s41split = s41all.findIndex(l => l.startsWith('Reveal lines and sources'));
+const s41 = s41all.slice(0, s41split).filter(l => /^\| (P|S|U)\d/.test(l) && cells(l).length === 4);          // id, teaser, prompt, answer
+const s41b = s41all.slice(s41split).filter(l => /^\| (P|S|U)\d/.test(l) && cells(l).length === 4);           // id, reveal, note, source
+const s42 = section('### 4.2', '### 4.3').filter(l => /^\| C\d/.test(l));                                   // id, teaser, question, options, reveal, note
 const s43 = section('### 4.3', '### 4.4').filter(l => /^\d+\. \*\*/.test(l));
 ok('19 year items, ids as in STORY §4.1', yr.length === 19 && yr.map(d => d.id).join() === s41.map(l => cells(l)[0]).join(), yr.map(d => d.id).join());
 ok('13 past, 3 scheduled, 3 unknowable', ['past', 'scheduled', 'unknowable'].map(c => yr.filter(d => d.cat === c).length).join() === '13,3,3');
-ok('year item schema: id, cat, teaser, prompt, answer, approx, reveal, source', yr.every(d => d.id && d.cat && d.teaser && d.prompt && d.reveal && 'source' in d && typeof d.approx === 'boolean' && (d.answer === 'median' ? d.cat === 'unknowable' : Number.isInteger(d.answer))));
+ok('year item schema: id, cat, teaser, prompt, answer, approx, reveal, note, source', yr.every(d => d.id && d.cat && d.teaser && d.prompt && d.reveal && typeof d.note === 'string' && d.note && 'source' in d && typeof d.approx === 'boolean' && (d.answer === 'median' ? d.cat === 'unknowable' : Number.isInteger(d.answer))));
 ok('exactly one opener, P1', yr.filter(d => d.opener).map(d => d.id).join() === 'P1');
 ok('answers in historians\' numbering (46 BCE = -46, no year 0), ≈ items approximate', yr.find(d => d.id === 'P2').answer === -46 && yr.find(d => d.id === 'P20').answer === -66038942 && yr.find(d => d.id === 'P20').approx && yr.find(d => d.id === 'P23').answer === -550 && yr.find(d => d.id === 'P23').approx && yr.every(d => d.answer !== 0) && yr.filter(d => d.approx).length === 2);
 ok('year answers equal STORY', s41.every(l => { const [id, , , a] = cells(l); const d = yr.find(x => x.id === id); const n = parseInt(a.replace(/[^0-9]/g, ''), 10); return a === 'median' ? d.answer === 'median' : d.answer === (/BCE/.test(a) ? -n : n); }));
 ok('9 Consensus questions, ids as in STORY §4.2, opener C2', cs.length === 9 && cs.map(d => d.id).join() === s42.map(l => cells(l)[0]).join() && cs.filter(d => d.opener).map(d => d.id).join() === 'C2');
-ok('consensus schema; C17 is free text only', cs.every(d => d.id && d.teaser && d.question && Array.isArray(d.options) && 'reveal' in d) && cs.find(d => d.id === 'C17').freeOnly && cs.find(d => d.id === 'C17').options.length === 0 && cs.filter(d => d.id !== 'C17').every(d => d.options.length >= 4));
+ok('consensus schema (with a note, string or null); C17 is free text only', cs.every(d => d.id && d.teaser && d.question && Array.isArray(d.options) && 'reveal' in d && (d.note === null || typeof d.note === 'string')) && cs.find(d => d.id === 'C17').freeOnly && cs.find(d => d.id === 'C17').options.length === 0 && cs.filter(d => d.id !== 'C17').every(d => d.options.length >= 4));
 ok('50 oracle cards, numbered 1–50, with name and answer', orc.cards.length === 50 && orc.cards.every((c, i) => c.n === i + 1 && c.name && c.answer) && s43.length === 50);
 ok('oracle persona present, verbatim start', orc.persona.startsWith('You are the Oracle of What a Year') && orc.persona.includes('If the question touches illness, death or grief, answer gently and give no advice.'));
 ok('echoes only name real segments', orc.cards.every(c => !c.echoes || segs.some(s => s.id === c.echoes)));
 ok('segment items match the decks', JSON.stringify(segs.find(s => s.id === 'year').items.map(i => i.id)) === JSON.stringify(yr.map(d => d.id)) && JSON.stringify(segs.find(s => s.id === 'consensus').items) === JSON.stringify(cs.map(d => d.id)) && segs.find(s => s.id === 'year').opener === 'P1' && segs.find(s => s.id === 'consensus').opener === 'C2');
 {
-  const cellsAll = [...s41, ...section('### 4.1', '### 4.2').filter(l => /^\| (P\d|S\d|U\d, U4)/.test(l) && cells(l).length === 3), ...s42].flatMap(l => cells(l).slice(1)).filter(c => c.length > 5 && c !== '—' && !/^none:/.test(c) && !/\(opener\)/.test(c) && !/^(median|≈?[\d,]+( BCE)?|free text only)$/.test(c) && !c.includes(' · ')).map(c => c.replace(/^"|"$/g, ''));
+  const cellsAll = [...s41, ...s41b, ...s42].flatMap(l => cells(l).slice(1)).filter(c => c.length > 5 && c !== '—' && !/^none:/.test(c) && !/\(opener\)/.test(c) && !/^(median|≈?[\d,]+( BCE)?|free text only)$/.test(c) && !c.includes(' · ')).map(c => c.replace(/^"|"$/g, ''));
   ok('every prompt, teaser, reveal line and source of §4.1–4.2 occurs verbatim', missing(cellsAll).length === 0, missing(cellsAll));
   const opts = s42.flatMap(l => cells(l)[3].split(' · ')).filter(o => o !== 'free text only');
   ok('every Consensus option occurs verbatim', missing(opts).length === 0, missing(opts));
@@ -157,7 +163,7 @@ console.log('ghost (STORY §4.5)');
   ok('every quoted word of §4.5.2, §4.5.4 (host lines), §4.5.5 and §4.5.6 occurs verbatim', w.length === 0, w);
   ok('four exorcise lines, in order', g.exorciseLines.length === 4 && g.exorciseLines[0] === 'Exorcised. I was only asking.');
   ok('afterDrop has the four drops with host lines; Present → Future variants for the two H8c drops', ['year', 'thennow', 'consensus', 'descendants'].every(k => g.afterDrop[k]?.host) && g.afterDrop.consensus.transition && g.afterDrop.descendants.transition && !g.afterDrop.year.transition);
-  ok('the Round 4 reveal has two steps ("System" then "2026") and the host line', g.reveal.steps.length === 2 && g.reveal.steps[0].title === 'System' && g.reveal.steps[1].title === '2026' && g.reveal.steps[1].text.startsWith('I am the ghost of 2026.') && g.reveal.host.startsWith('It seems the year has joined us.'));
+  ok('the Round 4 reveal has two steps ("System" then "ghost of 2026") and the host line', g.reveal.steps.length === 2 && g.reveal.steps[0].title === 'System' && g.reveal.steps[1].title === 'ghost of 2026' && g.reveal.steps[1].text.startsWith('I am the ghost of 2026.') && g.reveal.host.startsWith('It seems the year has joined us.'));
 }
 
 console.log('transitions (STORY §1.2)');
@@ -174,9 +180,73 @@ console.log('scoring numbers (STORY §2)');
 {
   const sc = id => segs.find(s => s.id === id).scoring;
   ok('prophecy 30/7; ranks 30/14/7; exact +30; majority 21; ghosts 14/3; descendants 7; equal rounds 14',
-    sc('prophecy').chosen === 30 && sc('prophecy').believer === 7 && ['red-asked', 'year', 'minute', 'minute-again', 'red-returned'].every(id => sc(id).ranks.join() === '30,14,7') &&
+    sc('prophecy').chosen === 30 && sc('prophecy').believer === 7 && !sc('red-asked') && ['year', 'minute', 'minute-again', 'red-returned'].every(id => sc(id).ranks.join() === '30,14,7') &&
     sc('year').exact === 30 && sc('year').never === 30 && sc('consensus').majority === 21 && sc('ghosts').correct === 14 && sc('ghosts').artist === 3 && sc('descendants').perVote === 7 &&
     ['thennow', 'oracle', 'midnight'].every(id => sc(id).everyone === 14) && sc('sealed').tonight === 0);
+}
+
+console.log('version 2 screen rules (SPECS §5, item 5a)');
+{
+  const words = s => String(s).trim().split(/\s+/).filter(Boolean).length;
+  const seg = id => segs.find(s => s.id === id);
+  const tvStrings = sg => { const o = []; const w = v => { if (typeof v === 'string') o.push(v); else if (Array.isArray(v)) v.forEach(w); else if (v && typeof v === 'object') Object.values(v).forEach(w); }; w(sg.tv); return o; };
+  const inputs = sg => Object.entries(sg.phone || {}).filter(([, v]) => v && typeof v === 'object' && v.kind).map(([k, v]) => ({ seg: sg.id, key: k, ...v }));
+  const allInputs = segs.flatMap(inputs);
+  // TV = phone
+  const PAIRS = [['prophecy', 'prompt', 'vote'], ['red-asked', 'prompt', 'wearing'], ['red-returned', 'prompt', 'count'], ['minute', 'prompt', 'tap'], ['minute-again', 'prompt', 'tap'],
+    ['thennow', 'prompt', 'write'], ['ghosts', 'draw', 'draw'], ['ghosts', 'guess', 'guess'], ['descendants', 'intro', 'write'], ['descendants', 'vote', 'vote'],
+    ['oracle', 'intro', 'ask'], ['sealed', 'intro', 'predict'], ['midnight', 'prompt', 'message']];
+  const badPair = PAIRS.filter(([id, tk, pk]) => !seg(id).phone?.[pk]?.prompt || seg(id).tv?.[tk] !== seg(id).phone[pk].prompt).map(x => x.join('.'));
+  ok('each question\'s TV text is exactly its phone prompt (13 pairs)', badPair.length === 0, badPair);
+  const unshown = allInputs.filter(i => i.kind !== 'join' && i.prompt && !tvStrings(seg(i.seg)).includes(i.prompt)).map(i => `${i.seg}.${i.key}: ${i.prompt}`);
+  ok('every phone prompt (join aside) also stands in its segment\'s TV block', unshown.length === 0, unshown);
+  ok('Year: the phone has no prompt of its own (both screens show the item prompt); Consensus: one `question` per item', !seg('year').phone.guess.prompt && cs.every(d => d.question && !d.prompt));
+  // lengths
+  const prompts = [...allInputs.filter(i => i.prompt).map(i => [`${i.seg}.${i.key}`, i.prompt]), ...allInputs.flatMap(i => (i.fields || []).map(f => [`${i.seg}.${i.key}.${f.key}`, f.prompt])),
+    ...allInputs.filter(i => i.free?.prompt).map(i => [`${i.seg}.${i.key}.free`, i.free.prompt]), ...yr.map(d => [d.id, d.prompt]), ...cs.map(d => [d.id, d.question])];
+  const longP = prompts.filter(([, t]) => words(t) > 15).map(([k, t]) => `${k} (${words(t)}): ${t}`);
+  ok(`prompts ≤ 15 words (${prompts.length} prompts)`, longP.length === 0, longP);
+  const promptSet = new Set(prompts.map(p => p[1]));
+  // thennow.tv.pair is a template around two players' sentences; its words match the phone's field starters
+  const tvLines = [...segs.flatMap(sg => tvStrings(sg).filter(t => !promptSet.has(t) && t !== sg.tv?.pair).map(t => [sg.id, t])), ...yr.map(d => [d.id, d.reveal]), ...cs.filter(d => d.reveal).map(d => [d.id, d.reveal])];
+  const longT = tvLines.filter(([, t]) => words(t) > 13).map(([k, t]) => `${k} (${words(t)}): ${t}`);
+  ok(`TV lines and reveal lines ≤ 13 words (${tvLines.length} lines)`, longT.length === 0, longT);
+  const vlines = Object.entries(content.voice).flatMap(([id, v]) => Object.entries(v.phone || {}).map(([k, t]) => [`${id}.${k}`, t]));
+  const longV = vlines.filter(([, t]) => words(t) > 12).map(([k, t]) => `${k} (${words(t)}): ${t}`);
+  ok('phone voice lines ≤ 12 words', longV.length === 0, longV);
+  ok('the longer words live in the conductor notes: every year item has a note; segments carry host lines', yr.every(d => d.note) && segs.every(s => s.host));
+  // timers
+  const short = allInputs.filter(i => i.kind !== 'join' && !(i.seconds >= 60)).map(i => `${i.seg}.${i.key}: ${i.seconds}`);
+  ok('every phone input (join aside) has seconds ≥ 60', short.length === 0, short);
+  ok('item rounds give each item ≥ 60 s', seg('year').itemSeconds >= 60 && seg('consensus').itemSeconds >= 60, `${seg('year').itemSeconds} / ${seg('consensus').itemSeconds}`);
+  // Red split
+  ok('red-asked.phone holds only `wearing` (yes/no); red-returned.phone.count is the number guess, scored there', Object.keys(seg('red-asked').phone).join() === 'wearing' && seg('red-asked').phone.wearing.kind === 'yesno' && seg('red-returned').phone?.count?.kind === 'number' && seg('red-returned').phone.count.max === 'players' && seg('red-returned').scoring.ranks.join() === '30,14,7');
+  // scoring intro
+  const pts = seg('prophecy').tv.points;
+  ok('prophecy.tv.points: one short line on the scoring in days', typeof pts === 'string' && /days/.test(pts) && /1 January 2027/.test(pts) && words(pts) <= 13, pts);
+  ok('the scoring explanation is in the Prophecy\'s host notes', (seg('prophecy').host.intro || []).some(l => /score in days/.test(l)));
+  // ghost name
+  const g = content.ghost;
+  ok('ghost.titles: named "ghost of 2026", closed "ghost of 2026 (not responding)"', g.titles.named === 'ghost of 2026' && g.titles.closed === 'ghost of 2026 (not responding)' && g.titles.unnamed === 'System');
+  const titled = []; const wt = (v, at) => { if (Array.isArray(v)) v.forEach((x, i) => wt(x, at + '/' + i)); else if (v && typeof v === 'object') for (const [k, x] of Object.entries(v)) { if (k === 'title' && typeof x === 'string') titled.push([at, x]); else wt(x, at + '/' + k); } };
+  wt({ haunts: g.haunts, reveal: g.reveal, midnight: g.midnight }, '');
+  const bare = titled.filter(([, t]) => /^2026/.test(t)).map(([a, t]) => `${a}: ${t}`);
+  ok(`no ghost dialog is titled a bare "2026" (${titled.length} titles)`, bare.length === 0 && titled.every(([, t]) => ['System', 'ghost of 2026', 'ghost of 2026 (not responding)'].includes(t)), bare);
+  ok('midnight dialogs are titled "ghost of 2026 (not responding)"', g.midnight.phone.title === g.titles.closed && g.midnight.tv.title === g.titles.closed);
+  // year: no category before the reveal
+  const CAT = /\b(past|future|futures|scheduled|unknowable|unknown|happened|hasn't|has not|will|next)\b/i;
+  const y = seg('year');
+  const visible = [['label', y.label], ['title', y.title], ...tvStrings(y).map(t => ['tv', t]), ...Object.values(content.voice.year.phone).map(t => ['voice', t]),
+    ...(typeof content.voice.year.counter === 'object' ? [['counter', content.voice.year.counter.question]] : []), ...yr.flatMap(d => [[d.id + ' teaser', d.teaser], [d.id + ' prompt', d.prompt]])];
+  const leaks = visible.filter(([, t]) => CAT.test(t)).map(([k, t]) => `${k}: ${t}`);
+  ok('Year: no title, TV line, phone line, teaser or prompt names past / future / unknowable', leaks.length === 0, leaks);
+  ok('Year: no category mark on the TV (tv.item is gone) and "Never" on every item', !y.tv.item && y.phone.guess.neverOn === 'all' && y.phone.guess.never === 'Never');
+  ok('Year: the title is neutral', y.title === 'WHAT YEAR?');
+  // the user's own edits (commit 195393e and the uncommitted U lines) survive
+  const U = 'The room has decided: [median]. If it happens earlier, the universe was wrong.';
+  const userPrompts = { P2: 'What was the longest year?', P19: 'What year was the first Brazilian butt lift?', P20: 'The last dinosaur dies. What year?', P21: 'Invention of the tea bag. What year?', P22: 'The first dog gets voting rights. What year?', U2: 'Tonight is remembered for the last time. What year?' };
+  ok('the user\'s edited prompts and the U reveal line are kept word for word', Object.entries(userPrompts).every(([id, p]) => yr.find(d => d.id === id).prompt === p) && yr.filter(d => d.cat === 'unknowable').every(d => d.reveal === U) && content.voice.prophecy.phone.vote === 'pick who wins. just remember.' && content.voice.ghosts.phone.draw === 'draw what followed you this year.');
+  ok('STORY §3 states the version 2 screen rules', story.includes('**Screen rules (the user\'s test notes, 2026-12-31, version 2).**'));
 }
 
 console.log(`\n${pass} passed, ${fail} failed`);

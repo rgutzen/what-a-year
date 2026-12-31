@@ -1,4 +1,4 @@
-// stage/archetypes.js — the 15 slide templates of DESIGN §4.6, filled from ARCHITECTURE §8 data.
+// stage/archetypes.js — the 15 slide templates of DESIGN §4.6 plus the v2 scoreboard,, filled from ARCHITECTURE §8 data.
 // Each template is render(data, env) → HTML for a 1280×720 slide. Templates are pure: the same
 // data renders the same slide, live or as a frame in the Droste history.
 //
@@ -33,7 +33,7 @@ export function sg(env, pid, x, y, opts = {}) {
   const delay = fresh && opts.delay ? `animation-delay:${opts.delay}ms;` : '';
   return `<div class="sg ${opts.cls || ''}${fresh ? ' arrive' : ''}" data-key="${esc(key)}" data-pid="${esc(pid)}" style="left:${x.toFixed(1)}px;top:${y.toFixed(1)}px;width:${size}px;height:${size}px;${delay}">`
     + sigilSVG(p.sigil, { width: opts.width || 8, ring: opts.ring, drawOn: fresh && opts.drawOn !== false })
-    + planet + (opts.name ? `<small>${esc(p.name)}</small>` : '') + `</div>`;
+    + planet + (opts.caption ?? (opts.name ? `<small>${esc(p.name)}</small>` : '')) + `</div>`;
 }
 
 // The round number inside a planetary ring.
@@ -105,6 +105,76 @@ function spiral(d, env) {
     + (d.line ? `<div class="center bottom"><div class="kicker">${tx(d.line)}</div></div>` : '');
 }
 
+// ---------- the year ring: the scoreboard's circle (also The End and The Beginning) ----------
+// One ellipse for the year 2027: 1 January at the top, clockwise. Twelve month names outside it, a
+// long tick at each month's first day and short ticks on the 8th, 15th and 22nd. A score in days
+// is a place on this ring, so the ring itself is the scale (user note, 2026-12-31).
+export const MONTHS = ['January', 'February', 'March', 'April', 'May', 'June', 'July', 'August', 'September', 'October', 'November', 'December'];
+const MONTH_START = [0, 31, 59, 90, 120, 151, 181, 212, 243, 273, 304, 334, 365];
+const RING = { R: 440, squash: .58, cy: 360 };
+const ringXY = (d, R = RING.R) => { const a = d / 365 * TAU - Math.PI / 2; return [CX + Math.cos(a) * R, RING.cy + Math.sin(a) * R * RING.squash]; };
+const clampDay = v => num(v) ? Math.max(0, Math.min(364, v)) : 0;
+const shortDate = s => String(s || '').replace(/\s+2027$/, '');
+
+function yearRing({ start = true } = {}) {
+  const { R, squash, cy } = RING, f = v => v.toFixed(1);
+  let s = `<svg class="year-ring" viewBox="0 0 1280 720" aria-hidden="true">`
+    + `<ellipse cx="${CX}" cy="${cy}" rx="${R}" ry="${f(R * squash)}" fill="none" stroke="${INK.ochre}" stroke-opacity=".55" stroke-width="2"/>`;
+  for (let m = 0; m < 12; m++) {
+    for (const [d, len, w, op] of [[MONTH_START[m], 16, 2.4, .9], [MONTH_START[m] + 7, 6, 1.4, .5], [MONTH_START[m] + 14, 9, 1.6, .6], [MONTH_START[m] + 21, 6, 1.4, .5]]) {
+      const [x1, y1] = ringXY(d, R - len), [x2, y2] = ringXY(d, R + len);
+      s += `<line x1="${f(x1)}" y1="${f(y1)}" x2="${f(x2)}" y2="${f(y2)}" stroke="${INK.ochre}" stroke-opacity="${op}" stroke-width="${w}" stroke-linecap="round"/>`;
+    }
+    const mid = (MONTH_START[m] + MONTH_START[m + 1]) / 2, [x, y] = ringXY(mid, R + 50), a = mid / 365 * TAU - Math.PI / 2;
+    const anchor = Math.abs(Math.cos(a)) < .3 ? 'middle' : Math.cos(a) > 0 ? 'start' : 'end';
+    s += `<text class="month" x="${f(x)}" y="${f(y + 6)}" text-anchor="${anchor}">${MONTHS[m]}</text>`;
+  }
+  if (start) {   // the start: 1 January, and the direction the year runs
+    const [x0, y0] = ringXY(0, R), [x1, y1] = ringXY(6, R);
+    s += `<circle cx="${f(x0)}" cy="${f(y0)}" r="5" fill="${INK.bone}"/>`
+      + `<path d="M${f(x1 - 9)},${f(y1 - 7)} L${f(x1 + 3)},${f(y1)} L${f(x1 - 9)},${f(y1 + 7)}" fill="none" stroke="${INK.bone}" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/>`;
+  }
+  return s + `</svg>`;
+}
+
+// Places sigils on the ring at their days. Players whose places would touch form a group: the group
+// is a small grid just inside the ring at its place (centred on its mean day; on 1 January or
+// 31 December at that day), in order of days, so the place on the circle stays the score. Groups
+// whose grids would touch merge. Returns pid → [x, y, day, row].
+function ringLayout(entries, { dx = 80, dy = 74, cols = 7, side = 3 } = {}) {
+  const sorted = [...entries].map(e => ({ pid: e.pid, d: clampDay(e.days) })).sort((a, b) => a.d - b.d || String(a.pid).localeCompare(String(b.pid)));
+  const meanOf = items => { const lo = items[0].d, hi = items.at(-1).d; return lo < 25 && hi < 60 ? lo : hi > 340 && lo > 300 ? hi : (lo + hi) / 2; };
+  function grid(items) {
+    const n = items.length, d = meanOf(items), [ax, ay] = ringXY(d), a = d / 365 * TAU - Math.PI / 2;
+    const flat = Math.abs(Math.sin(a)) > .55, pos = [];
+    if (n === 1) return { pos: [[ax, ay, 0]], box: { x: ax - 40, y: ay - 26, w: 80, h: 64 } };
+    if (flat) {   // top or bottom: rows across the screen, stacked inward
+      const c = Math.min(n, cols), down = Math.sin(a) < 0 ? 1 : -1;
+      items.forEach((e, i) => { const r = Math.floor(i / c), k = i % c, inRow = Math.min(c, n - r * c); pos.push([ax + (k - (inRow - 1) / 2) * dx, ay + down * r * dy, r]); });
+    } else {      // the sides: columns inward, the year running along the side
+      const c = Math.min(n, side), rows = Math.ceil(n / c), inw = Math.cos(a) > 0 ? -1 : 1, along = Math.cos(a) > 0 ? 1 : -1;
+      items.forEach((e, i) => { const r = Math.floor(i / c), k = i % c; pos.push([ax + inw * k * (dx + 12), ay + along * (r - (rows - 1) / 2) * dy, r]); });
+    }
+    const xs = pos.map(p => p[0]), ys = pos.map(p => p[1]);
+    return { pos, box: { x: Math.min(...xs) - 40, y: Math.min(...ys) - 26, w: Math.max(...xs) - Math.min(...xs) + 80, h: Math.max(...ys) - Math.min(...ys) + 64 } };
+  }
+  const touch = (a, b) => a.x < b.x + b.w && b.x < a.x + a.w && a.y < b.y + b.h && b.y < a.y + a.h;
+  let groups = sorted.map(e => ({ items: [e] }));
+  groups.forEach(g => { g.lay = grid(g.items); });
+  for (let pass = 0; pass < 60; pass++) {
+    let merged = false;
+    for (let k = 0; k < groups.length && !merged; k++) for (let m = k + 1; m < groups.length && !merged; m++) {
+      if (!touch(groups[k].lay.box, groups[m].lay.box)) continue;
+      const items = [...groups[k].items, ...groups[m].items].sort((a, b) => a.d - b.d || String(a.pid).localeCompare(String(b.pid)));
+      groups[k] = { items, lay: grid(items) }; groups.splice(m, 1); merged = true;
+    }
+    if (!merged) break;
+  }
+  const out = new Map();
+  for (const g of groups) g.items.forEach((e, i) => { const [x, y, r] = g.lay.pos[i]; out.set(e.pid, [Math.max(40, Math.min(1240, x)), Math.max(70, Math.min(660, y)), e.d, r]); });
+  return out;
+}
+
 // ---------- the templates ----------
 
 export const ARCHETYPES = {
@@ -119,10 +189,10 @@ export const ARCHETYPES = {
 
   // 2 · The End: the scoreboard first; every sigil clustered on 31 Dec 2027.
   'the-end'(d, env) {
-    const ps = d.players || [];
-    return `<div class="center"><div><div class="kicker">${esc(d.title || 'FINAL RESULTS')}</div><h2>Everyone finishes on<br>${esc(d.date || '31 December 2027')}.</h2>`
+    const ps = d.players || [], pos = ringLayout(ps.map(p => ({ pid: p.pid, days: 364 })), { dx: 52, dy: 48, cols: 9 });
+    return yearRing() + `<div class="center"><div><div class="kicker">${esc(d.title || 'FINAL RESULTS')}</div><h2>Everyone finishes on<br>${esc(d.date || '31 December 2027')}.</h2>`
       + `<div class="kicker" style="margin-top:16px">${tx(d.line || 'tonight only decides the order')}</div></div></div>`
-      + ps.map((p, i) => { const [x, y] = dayXY(352 + (i % 7) * 1.6, 250 + Math.floor(i / 7) * 30 + (i % 2) * 12); return sg(env, p.pid, x, y, { size: 44, ring: false, delay: i * 40 }); }).join('');
+      + ps.map((p, i) => { const [x, y] = pos.get(p.pid); return sg(env, p.pid, x, y, { size: 44, ring: false, delay: i * 40 }); }).join('');
   },
 
   // 3 · Round card: the round number in a planetary ring; the counter lists rounds still to come.
@@ -136,7 +206,8 @@ export const ARCHETYPES = {
   // 4 · Question + live tally: sigils arrive as answers land; the timer is one planet's orbit.
   question(d, env) {
     const opts = d.options || [], tally = d.tally || {}, answered = d.answered || [];
-    let body = `<h2 style="font-size:${fitSize(d.prompt, [48, 44, 40, 34, 30])}px">${tx(d.prompt || '')}</h2>${mirror(d.prompt)}`;
+    let body = `<h2 style="font-size:${fitSize(d.prompt, [48, 44, 40, 34, 30])}px">${tx(d.prompt || '')}</h2>${mirror(d.prompt)}`
+      + (d.points ? `<div class="kicker points">${tx(d.points)}</div>` : '');
     if (opts.length) {
       const max = Math.max(0, ...opts.map((o, i) => (tally[i] ?? tally[o] ?? []).length));
       body += `<div class="options">` + opts.map((o, i) => {
@@ -148,7 +219,7 @@ export const ARCHETYPES = {
     const row = answered.slice(0, 24), step = Math.min(76, 1000 / Math.max(1, row.length)), x0 = CX - (row.length - 1) * step / 2;
     const count = num(d.count) ? `<div class="count tnum">${d.count}${num(d.total) ? ` of ${d.total}` : ''}</div>` : '';
     return label(d, d.category) + `<div class="center${opts.length ? ' top' : ''}"><div>${body}</div></div>` + orbitTimer(d) + count
-      + (opts.length ? '' : row.map((pid, i) => sg(env, pid, x0 + i * step, 630, { size: 50, ring: false })).join(''));
+      + (opts.length ? '' : row.map((pid, i) => sg(env, pid, x0 + i * step, 588, { size: 50, ring: false })).join(''));
   },
 
   // 5 · Spiral time axis: guesses on a spiral of years, the answer circled, the closest with days.
@@ -260,14 +331,48 @@ export const ARCHETYPES = {
       `<h1 class="sheen">${tx(d.title || 'THE BEGINNING')}</h1>`,
       `<h2>The prophecy chose ${esc(xName || '…')}.<br>The year chose ${esc(yName || '…')}.</h2>` + (X.pid && X.pid === Y.pid ? `<div class="kicker" style="margin-top:14px">${esc(d.fulfilled || 'The prophecy fulfilled itself.')}</div>` : ''),
       `<h2>${esc(yName)} has lived until<br>${esc(yDate)}.</h2><div class="kicker" style="margin-top:14px">${tx(d.line || 'nobody gets to the end of a year before it happens')}</div>`,
-      `<div class="sysdlg static" data-state="ghost"><div class="bar"><span>2026</span><i></i></div><div class="txt">Restart the year?</div><div class="row"><span>Yes</span></div></div>`,
+      `<div class="sysdlg static" data-state="ghost"><div class="bar"><span>${esc(d.dialogTitle || 'ghost of 2026')}</span><i></i></div><div class="txt">Restart the year?</div><div class="row"><span>Yes</span></div></div>`,
       `<h2>${tx(d.welcome || 'Welcome to our moment of shared reality.')}</h2>`,
     ];
     const body = d.text ? `<h2>${tx(d.text)}</h2>` : texts[Math.max(0, Math.min(4, step))];
-    return label(d) + `<div class="center"><div>${body}</div></div>`
-      + rows.map((r, i) => { const dd = num(r.days) ? Math.max(0, Math.min(364, r.days)) : 0, [x, y] = dayXY(dd, 300 + (i % 2) * 30, .9); return sg(env, r.pid, x, y, { size: 52, name: true, fallbackName: r.name, delay: i * 80 }); }).join('');
+    return label(d) + yearRing() + `<div class="center beginning-text"><div>${body}</div></div>`
+      + ringSigils(rows, env, { delay: 80 });
+  },
+
+  // 16 · Scoreboard (v2): the year ring with its months; each sigil at its day with name and date.
+  // The players who moved this round glow teal, carry "+n" and a trail back to where they were.
+  scoreboard(d, env) {
+    const ps = d.players || [], moved = d.moved || {}, any = Object.keys(moved).some(k => +moved[k] > 0);
+    const center = `<div class="center board-text"><div><h2>${tx(d.heading || 'The year so far')}</h2>`
+      + `<div class="kicker score-rule">${tx(d.rule || 'your place on the circle is your score')}</div>`
+      + `<div class="score-sub">${tx(d.sub || 'one day further round for every day you win')}</div>`
+      + (any ? `<div class="score-legend"><i></i>moved this round <b>+days won</b></div>` : '') + `</div></div>`;
+    return label(d) + yearRing() + center + ringSigils(ps, env, { moved, trails: true, delay: 50 })
+      + `<div class="ring-start">${esc(d.start || 'everyone starts on 1 January')}</div>`;
   },
 };
+
+// Sigils on the year ring with name and date; `moved` highlights and trails who moved this round.
+function ringSigils(rows, env, { moved = {}, trails = false, delay = 0 } = {}) {
+  const pos = ringLayout(rows.map(r => ({ pid: r.pid, days: r.days })));
+  // a date is written once for the sigils that share it in one row; the others show only the name
+  const seen = new Set();
+  const order = [...rows].sort((a, b) => { const A = pos.get(a.pid), B = pos.get(b.pid); return A[3] - B[3] || A[2] - B[2]; });
+  const showDate = new Set(order.filter(r => { const k = pos.get(r.pid)[3] + '|' + shortDate(r.date); if (seen.has(k)) return false; seen.add(k); return true; }).map(r => r.pid));
+  let trail = '', tags = '';
+  const out = rows.map((r, i) => {
+    const [x, y] = pos.get(r.pid), m = +moved[r.pid] || 0;
+    if (trails && m > 0) {
+      const from = clampDay((num(r.days) ? r.days : 0) - m), to = clampDay(r.days);
+      let path = ''; for (let k = 0; k <= 32; k++) { const [px, py] = ringXY(from + (to - from) * k / 32); path += (k ? 'L' : 'M') + px.toFixed(1) + ',' + py.toFixed(1); }
+      trail += `<path d="${path}" pathLength="1" class="${env.live ? 'trail-in' : ''}"/>`;
+    }
+    const nm = r.name ?? env.who(r.pid).name, dt = showDate.has(r.pid) ? shortDate(r.date) : '';
+    return sg(env, r.pid, x, y, { size: 44, ring: false, fallbackName: r.name, delay: i * delay, cls: m > 0 ? 'moved' : (trails && Object.keys(moved).length ? 'still-here' : ''),
+      caption: `<small><b>${esc(nm)}</b>${dt || m > 0 ? `<em>${esc(dt)}${m > 0 ? `<i class="plus">+${esc(m)}</i>` : ''}</em>` : ''}</small>` });
+  }).join('');
+  return (trail ? `<svg class="ring-trails" viewBox="0 0 1280 720" aria-hidden="true">${trail}</svg>` : '') + out + tags;
+}
 
 // The returned slide pins the question's own slide; the echo pins the earlier run.
 ARCHETYPES.returned.pin = d => d.nested ?? null;

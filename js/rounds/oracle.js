@@ -8,7 +8,7 @@
 // The card number (deck cards have `n`) is kept in store.runs[run].card, so the ghost's H11e can check
 // for card 13.
 import { equalAwards, shuffle } from '../scoring.js';
-import { show, resumeView, roundCard, counter, phoneVoice, playerPids, runOf, manualOr, override, openNextVote, readNextVote, roundTimerLeft, effectOf, ok, no, revealStep } from './_lib.js';
+import { show, resumeView, roundCard, counter, phoneVoice, playerPids, runOf, manualOr, override, openNextVote, readNextVote, onVote, roundTimerLeft, effectOf, ok, no, revealStep, guideSeconds, phoneCue } from './_lib.js';
 
 const UNKNOWN = { name: 'The Unwritten Card', answer: 'The answer is still being written. Ask again after midnight.', source: 'none' };
 
@@ -64,11 +64,11 @@ const mod = {
   async next(ctx) {
     const st = ctx.store;
     if (st.phase === 'card') {
-      const p = ctx.seg.phone?.ask || {}, secs = p.seconds ?? 90;
+      const p = ctx.seg.phone?.ask || {}, secs = guideSeconds(p.seconds ?? 90);
       st.ask = ctx.ask('ask', { prompt: p.prompt, max: p.max ?? 140, note: p.note, voice: phoneVoice(ctx, 'ask') }, { seconds: secs });
       st.questions = {}; st.phase = 'ask';
       counter(ctx);
-      await show(ctx, 'question', { prompt: ctx.seg.tv?.intro, input: st.ask, count: 0, total: ctx.players().length, until: ctx.now() + secs * 1000 });
+      await show(ctx, 'question', { prompt: p.prompt || ctx.seg.tv?.intro, input: st.ask, onPhone: phoneCue(ctx), count: 0, total: ctx.players().length, until: ctx.now() + secs * 1000 });
       ctx.save();
       return;
     }
@@ -84,7 +84,11 @@ const mod = {
       ctx.timeline?.mark?.('reveal', { run: r.run, item: r.item, card: r.card });   // n counts the public readings (H11b, H11c); card for H11e
       const cands = ctx.items.candidates(3);
       ctx.items.end();
-      if (roundTimerLeft(ctx) > 0 && cands.length >= 2) openNextVote(ctx, cands, id => st.questions[id]?.text?.slice(0, 60) ?? id, { prompt: 'Which question next?' });
+      if (roundTimerLeft(ctx) > 0 && cands.length >= 2) {
+        const prompt = ctx.seg.phone?.next?.prompt ?? phoneVoice(ctx, 'next') ?? 'Which question next?';
+        openNextVote(ctx, cands, id => st.questions[id]?.text?.slice(0, 60) ?? id, { prompt });
+        ctx.update?.({ onPhone: phoneCue(ctx), votePrompt: prompt });
+      }
       ctx.save();
       return;
     }
@@ -94,6 +98,7 @@ const mod = {
   },
   onItem(ctx, msg) {
     const st = ctx.store;
+    if (onVote(ctx, msg)) return;   // the next-question vote closes once everyone voted (v2 note 1)
     if (msg.input !== st.ask) return;
     const text = String(msg.value?.text ?? '').trim(); if (!text) return;
     const id = 'q' + (Object.keys(st.questions).length + 1);

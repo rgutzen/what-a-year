@@ -24,6 +24,8 @@ export function effectOf(effect) {
   const by = effect.timeout ? null : (effect.by ?? effect.pid ?? null);
   return { name: ALIAS[raw] || raw || null, by: by === 'ghost' ? null : by };
 }
+// The ghost's name after the reveal (v2 note 11): content.ghost.titles.named.
+export const ghostName = ctx => ctx?.content?.ghost?.titles?.named ?? '2026';
 export const ok = () => ({ ok: true });
 export const no = reason => ({ ok: false, reason });
 
@@ -124,8 +126,19 @@ export const manualOr = (ctx, awards, run = ctx.run) => {
   return m?.length ? m.map(a => ({ ...a })) : awards;
 };
 
+// v2 (user note 1): every round-owned input is soft. Its seconds are a guide shown on the TV and the
+// phone (default and minimum 60 s; longer ones keep their length); the input stays open after it until
+// the conductor closes it ('close answers', or next, which closes and reveals).
+export const GUIDE_SECONDS = 60;
+export const guideSeconds = s => Math.max(GUIDE_SECONDS, Number.isFinite(+s) && s != null ? +s : GUIDE_SECONDS);
+// v2 (user note 3): the TV's cue to answer on the phone (data.onPhone). Its words come from content when
+// it has them (seg.tv.onPhone, content.voice.onPhone, content.meta.onPhone); `true` lets the stage choose.
+export const phoneCue = ctx => ctx.seg?.tv?.onPhone ?? ctx.content?.voice?.onPhone ?? ctx.content?.meta?.onPhone ?? true;
+// The prompt of a phone spec, for the TV (the TV shows a question with exactly its phone prompt).
+export const promptOf = (spec, dflt = '') => spec?.prompt || spec?.fields?.[0]?.prompt || dflt;
+
 // The group choice of the next item, read when the conductor taps next (not awaited: the room votes
-// during the reveal, STORY §1.4).
+// during the reveal, STORY §1.4). It resolves early when everyone has voted (onVote closes it).
 export function openNextVote(ctx, ids, titleOf, { prompt = 'What plays next?' } = {}) {
   if (ids.length < 2) { ctx.store.voteInput = null; return null; }
   const iid = ctx.ask('group-choice', { prompt, options: ids.map(id => ({ id, title: titleOf(id) })) }, { owner: 'round' });
@@ -134,12 +147,26 @@ export function openNextVote(ctx, ids, titleOf, { prompt = 'What plays next?' } 
   ctx.save?.();
   return iid;
 }
+// An answer to the next-item vote: once every player has voted, the vote closes (the pick is still read
+// at the next tap, from the closed input's answers). Returns true when msg was a vote.
+export function onVote(ctx, msg) {
+  const iid = ctx.store.voteInput;
+  if (!iid || msg.input !== iid) return false;
+  const n = Object.keys(ctx.answers(iid)).length;
+  if (n >= ctx.players().length) { ctx.close(iid); ctx.update?.({ onPhone: null, votes: n }); }
+  else ctx.update?.({ votes: n });
+  return true;
+}
 export function readNextVote(ctx, ids, rng = Math.random) {
   const iid = ctx.store.voteInput;
   const got = iid ? ctx.answers(iid) : {};
   if (iid) ctx.close(iid);
   ctx.store.voteInput = null;
-  return { pick: pickNext(got, ids, rng), votes: Object.keys(got).length };
+  // the vote's own options when they are still all playable (a candidate list computed now could differ)
+  const voted = (ctx.store.voteIds || []).filter(id => ids.includes(id));
+  const list = iid && voted.length ? voted : ids;
+  ctx.store.voteIds = null;
+  return { pick: pickNext(got, list, rng), votes: Object.keys(got).length };
 }
 
 // Stores of a segment and of its replays (`year`, `year~1`, …).

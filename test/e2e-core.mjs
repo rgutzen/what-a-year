@@ -143,6 +143,19 @@ try {
   check(true, '4 answers arrived before the reload');
   await until(() => cond.page.evaluate(() => window.WAY.pub()?.cond.count === 4), { label: 'conductor count' });
   check(true, 'the conductor sees the live count 4 / 5');
+  // v2 note 2: the conductor's phone did not join, shows no input, and its panel names who is missing
+  const cv = await cond.page.evaluate(() => ({ cur: window.WAY.current(), main: getComputedStyle(document.querySelector('#main')).display, missing: document.querySelector('#conductor .missing')?.textContent || '', count: document.querySelector('#conductor .count')?.textContent || '' }));
+  check(!cv.cur && cv.main === 'none' && (await H(() => Object.keys(window.WAY.state().players).length)) === 5, 'v2 note 2: the conductor phone shows no slide and no input, and is not a player', JSON.stringify(cv));
+  await until(() => cond.page.evaluate(() => /Player 4/.test(document.querySelector('#conductor .missing')?.textContent || '') && window.WAY.pub()?.cond.missing?.length === 1), { label: 'conductor: missing names' });
+  check(true, 'v2 note 2: the conductor panel shows 4 / 5 and the name still missing (Player 4)');
+  // v2 note 1: the input is soft: after its guide runs out it stays open, and +30 s still works
+  await H(() => window.WAY.cmd('timer', { seconds: 1 }));
+  await sleep(2500);
+  const soft = await H(id => ({ closed: window.WAY.state().inputs[id].closed, inB: window.WAY.broadcast().inputs.some(i => i.id === id) }), inputId);
+  check(!soft.closed && soft.inB, 'v2 note 1: the input stays open after its guide ran out', JSON.stringify(soft));
+  await cond.page.evaluate(() => window.WAY.cmd('timer', { add: 30 }));
+  await until(() => H(id => window.WAY.state().inputs[id].until > Date.now() + 25000, inputId), { label: '+30 s after the guide' });
+  check(true, 'v2 note 1: +30 s from the conductor works after the guide ran out');
 
   // Host reload; the fifth phone answers while the host is gone.
   const before = await H(() => JSON.stringify({ room: window.WAY.state().room, players: Object.keys(window.WAY.state().players).length, cursor: window.WAY.timeline.data.cursor }));
@@ -160,6 +173,12 @@ try {
   check(true, 'the answer sent while the host was down arrives after the reload (resend until acked)');
   await until(() => phones[4].page.evaluate(() => window.WAY.stats().pending === 0), { label: 'phone 4 acked' });
   check(true, 'and it is acknowledged');
+  await until(() => cond.page.evaluate(() => document.querySelector('#conductor .progress')?.dataset.state === 'all' && window.WAY.pub()?.cond.allIn), { label: 'conductor: all answered' });
+  check(true, 'v2 note 2: the conductor panel shows the all-answered state');
+  // v2 note 1: 'close answers' closes the open input; next then reveals
+  await cond.page.evaluate(() => window.WAY.cmd('close'));
+  await until(() => H(id => window.WAY.state().inputs[id].closed, inputId), { label: 'close answers' });
+  check(true, 'v2 note 1: the conductor\'s "close answers" closes the input');
 
   await step('next', 'reveal');
   const sc = await H(() => window.WAY.state() && window.WAY.broadcast().scores);

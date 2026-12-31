@@ -2,7 +2,7 @@
 // Most votes +30 (each, if tied); each voter for a most-voted player +7. The chosen are kept in
 // store.chosen for #15 (`ctx.peek('prophecy').chosen`).
 import { scoreProphecy, listJoin, fill } from '../scoring.js';
-import { show, resumeView, roundCard, counter, phoneVoice, runOf, override, manualOr, playerRow, revealStep } from './_lib.js';
+import { show, resumeView, roundCard, counter, phoneVoice, runOf, override, manualOr, playerRow, revealStep, guideSeconds, phoneCue, promptOf } from './_lib.js';
 
 const sc = ctx => ctx.seg.scoring || {};
 
@@ -16,15 +16,18 @@ function result(ctx) {
 }
 
 const mod = {
-  async start(ctx) { await roundCard(ctx, { prompt: ctx.seg.tv?.prompt }); },
+  // v2 (user note 8): the scoring intro (prophecy.tv.points) is on the card and on the question.
+  async start(ctx) { await roundCard(ctx, { prompt: [ctx.seg.tv?.prompt, ctx.seg.tv?.points].filter(Boolean).join('\n'), points: ctx.seg.tv?.points }); },
   async next(ctx) {
     const st = ctx.store;
     if (st.phase === 'card') {
-      const p = ctx.seg.phone?.vote || {};
-      st.input = ctx.ask('vote-players', { prompt: p.prompt ?? 'Who will win tonight?', self: p.self ?? true, voice: phoneVoice(ctx, 'vote') });
+      const p = ctx.seg.phone?.vote || {}, secs = guideSeconds(p.seconds);
+      const prompt = p.prompt ?? ctx.seg.tv?.prompt ?? 'Who will win tonight?';
+      st.input = ctx.ask('vote-players', { prompt, self: p.self ?? true, voice: phoneVoice(ctx, 'vote') }, { seconds: secs });
       st.phase = 'ask';
       counter(ctx);
-      await show(ctx, 'question', { prompt: ctx.seg.tv?.prompt, input: st.input, count: 0, total: ctx.players().length });
+      await show(ctx, 'question', { prompt: promptOf(p, prompt), points: ctx.seg.tv?.points, input: st.input, onPhone: phoneCue(ctx),
+        count: 0, total: ctx.players().length, until: ctx.now() + secs * 1000 });
       return;
     }
     if (st.phase === 'ask') return revealStep(ctx, mod);
@@ -47,7 +50,7 @@ const mod = {
       prompt: ctx.seg.tv?.prompt, options: options.map(o => o.label),
       tally: Object.fromEntries(options.map(o => [o.label, o.pids])),
       bars: options, chosen: res.chosen.map(p => ({ ...playerRow(ctx, p), date: '31 January 2027', days: sc(ctx).chosen ?? 30 })),
-      line: res.chosen.length ? fill(ctx.seg.host?.reveal?.[0] ?? 'The room has spoken. [Name] starts on the 31st of January.', { Name: names }) : '',
+      line: res.chosen.length ? fill(ctx.seg.tv?.reveal ?? ctx.seg.host?.reveal?.[0] ?? 'The room has spoken. [Name] starts on the 31st of January.', { Name: names }) : '',
       revealed: true,
     }, { transition: 'eclipse' });
   },

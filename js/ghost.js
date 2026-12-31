@@ -16,7 +16,7 @@
 //
 // opts: { scale }  multiplies every wait (tests run at scale 0.01); `api.ghostScale` does the same.
 
-const DEFAULT_SECONDS = { offer: 30, presenceTv: 8, presencePhone: 15, result: 3 };
+const DEFAULT_SECONDS = { offer: 30, vote: 60, presenceTv: 8, presencePhone: 15, result: 3 };   // vote: the fork's room vote (v2)
 const REVEAL_DELAY = 2.5;           // s after a reveal mark before its dialog, so the reveal slide is up
 const SHOW_DELAY = 1;               // s after a segment's first slide before an enter/exit presence (review-3 #1)
 const KIND_ALIAS = { write: 'text', predict: 'longtext', tap: 'timed-tap', guess: 'guess-author', vote: 'vote-entries', draw: 'draw' };
@@ -116,6 +116,16 @@ export async function createGhost(api, opts = {}) {
 
   // ---------- showing ----------
   const busy = { offer: false };
+  // v2 (user note 5): a TV-only presence dialog stays until the conductor closes it ('close ghost
+  // dialogs', or the key d on the TV): no autoClose, no closeOnShow. A host reload loses them.
+  const kept = new Set();
+  const openKept = () => [...kept].filter(h => h && !h.closed);
+  function keep(handle) {
+    if (!handle) return handle;
+    kept.add(handle);
+    handle.clicked?.then?.(() => kept.delete(handle));
+    return handle;
+  }
 
   function tvDialog(spec, more = {}) {
     if (!api.stage?.dialog) return null;
@@ -155,7 +165,9 @@ export async function createGhost(api, opts = {}) {
       d.result.then(d.close);
       if (h.where === 'phone') return;
     }
-    const handle = tvDialog({ ...spec, text: fill(spec.text, extra) }, { autoClose: SEC.presenceTv * 1000 * scale, closeOnShow: true });
+    const tvOnly = h.where === 'tv';
+    const handle = tvOnly ? keep(tvDialog({ ...spec, text: fill(spec.text, extra) }))
+      : tvDialog({ ...spec, text: fill(spec.text, extra) }, { autoClose: SEC.presenceTv * 1000 * scale, closeOnShow: true });
     if (h.id === 'H5a' && handle?.flicker) { await sleep(1.5); handle.flicker(words.titles?.named || '2026', 200); }
   }
 
@@ -242,12 +254,13 @@ export async function createGhost(api, opts = {}) {
     const s2 = h.stage2 || {}, ids = s2.options || h.args?.pair || [];
     const options = ids.map((id, i) => ({ id, title: s2.buttons?.[i] || segTitle(id) }));
     tv?.close?.();
+    // v2: the room vote gets SEC.vote (60 s) and ends as soon as everyone has voted; the offer keeps 30 s.
     const tv2 = tvDialog({ title: s2.title || mem().title, text: s2.text || 'Which one stays?', buttons: options.map(o => o.title),
-      footer: words.flow?.forkWaiting || 'Waiting for all of you.', seconds: SEC.offer * scale, place: 'center' });
+      footer: words.flow?.forkWaiting || 'Waiting for all of you.', seconds: SEC.vote * scale, place: 'center' });
     const ctx = api.ctx();
-    const iid = ctx.ask('group-choice', { prompt: s2.text || 'Which one stays?', options }, { seconds: SEC.offer, owner: 'vote' });
-    const voted = ctx.wait(iid, { need: Math.max(1, players().length), seconds: SEC.offer }).then(got => ({ by: 'vote', got }));
-    const alert = api.notify?.({ text: `ghost → the room votes: ${options.map(o => o.title).join(' or ')}`, actions: ['exorcise'] }, { seconds: SEC.offer }) || new Promise(() => {});
+    const iid = ctx.ask('group-choice', { prompt: s2.text || 'Which one stays?', options }, { seconds: SEC.vote, owner: 'vote' });
+    const voted = ctx.wait(iid, { need: Math.max(1, players().length), seconds: SEC.vote }).then(got => ({ by: 'vote', got }));
+    const alert = api.notify?.({ text: `ghost → the room votes: ${options.map(o => o.title).join(' or ')}`, actions: ['exorcise'] }, { seconds: SEC.vote }) || new Promise(() => {});
     const out = await Promise.race([voted, alert.then(a => (a === 'exorcise' ? { by: 'exorcise' } : new Promise(() => {})))]);
     try { api.ctx().close(iid); } catch {}
     api.cancelAlert?.();
@@ -293,8 +306,8 @@ export async function createGhost(api, opts = {}) {
     d1.close();
     if (!s2) { tv?.close?.(); return; }
     setTitle(words.titles?.named || s2.title || '2026');
-    tv?.update?.({ title: s2.title, text: s2.text, buttons: s2.buttons });
-    const d2 = phoneDialog({ title: s2.title, text: s2.text, buttons: s2.buttons }, { seconds: 15 });
+    tv?.update?.({ title: words.titles?.named || s2.title, text: s2.text, buttons: s2.buttons });
+    const d2 = phoneDialog({ title: words.titles?.named || s2.title, text: s2.text, buttons: s2.buttons }, { seconds: 15 });
     const got = await d2.result; d2.close();
     if (Object.values(got || {}).some(v => +v?.button === 1) && R.onNo) tv?.line?.(R.onNo);
     if (R.host) api.notify?.({ text: 'say: ' + R.host, actions: ['ok'] }, { seconds: 20 });
@@ -373,6 +386,9 @@ export async function createGhost(api, opts = {}) {
     haunts, fired: () => [...mem().fired], results: () => [...mem().results], get busy() { return busy.offer; },
     fire: (id, p = {}) => { const h = haunts.find(x => x.id === id); return h ? play(h, h.at.event, { seg: h.at.seg, ...p }) : null; },
     midnight, title: () => mem().title,
+    // the conductor's 'close ghost dialogs (n)' (v2 note 5)
+    openDialogs: () => openKept().map(h => ({ title: h.spec?.title ?? mem().title, text: h.spec?.text ?? '' })),
+    closeDialogs() { const list = openKept(); list.forEach(h => { try { h.close?.(); } catch {} }); kept.clear(); return list.length; },
     stop() { offs.forEach(f => f()); clearInterval(clock); },
   };
 }

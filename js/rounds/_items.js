@@ -8,13 +8,20 @@
 // (`year~1`, inserted by a rewind after the round) skips the card and plays its one item.
 // The vote is an ordinary group-choice input opened at the reveal and read at the next tap, so nothing
 // waits on it and the conductor can always move on.
-import { show, resumeView, roundCard, runOf, manualOr, override, openNextVote, readNextVote, roundTimerLeft, forcedNext, isReplay, effectOf, ok, no } from './_lib.js';
+import { show, resumeView, roundCard, runOf, manualOr, override, openNextVote, readNextVote, onVote, phoneCue, roundTimerLeft, forcedNext, isReplay, effectOf, ok, no } from './_lib.js';
 
 export function itemRound(spec) {
+  // spec.candidates(ctx, base) may reorder or filter the timeline's candidates (Year: v2 note 4). It must be
+  // deterministic: the vote opened at a reveal is read at the next tap against the same list.
+  const candidates = ctx => {
+    const base = ctx.items.candidates(3);
+    if (!spec.candidates || forcedNext(ctx) || base.length <= 1) return base;
+    return spec.candidates(ctx, base) || base;
+  };
   async function beginNext(ctx) {
     const st = ctx.store;
     const forced = forcedNext(ctx);
-    const cands = ctx.items.candidates(3);
+    const cands = candidates(ctx);
     if (!cands.length || (!forced && roundTimerLeft(ctx) <= 0)) {
       if (st.voteInput) { ctx.close(st.voteInput); st.voteInput = null; }
       st.phase = 'over'; ctx.save();
@@ -43,6 +50,7 @@ export function itemRound(spec) {
       return beginNext(ctx);
     },
     async onItem(ctx, msg) {
+      if (onVote(ctx, msg)) return;   // the next-item vote closes once everyone voted (v2 note 1)
       const r = ctx.store.runs?.[msg.run];
       if (r && msg.input === r.input && ctx.store.phase === 'ask') await spec.onAnswer?.(ctx, r, msg);
     },
@@ -55,8 +63,12 @@ export function itemRound(spec) {
       st.phase = 'revealed';
       await spec.reveal(ctx, r, res);
       // The room votes on the next item while this one is revealed.
-      const cands = ctx.items.candidates(3);
-      if (!forcedNext(ctx) && roundTimerLeft(ctx) > 0 && cands.length >= 2) openNextVote(ctx, cands, id => spec.teaser(ctx, id), { prompt: spec.votePrompt });
+      const cands = candidates(ctx);
+      if (!forcedNext(ctx) && roundTimerLeft(ctx) > 0 && cands.length >= 2) {
+        const prompt = typeof spec.votePrompt === 'function' ? spec.votePrompt(ctx) : spec.votePrompt;
+        openNextVote(ctx, cands, id => spec.teaser(ctx, id), { prompt });
+        ctx.update?.({ onPhone: phoneCue(ctx), votePrompt: prompt });   // the room votes on its phones (v2 note 3)
+      }
       ctx.save();
     },
     score(ctx) { return manualOr(ctx, runOf(ctx).awards || []); },

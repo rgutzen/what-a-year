@@ -173,6 +173,7 @@ const waiters = new Map();         // inputId → {resolve, need}
 let busy = Promise.resolve();
 const serial = fn => (busy = busy.then(fn).catch(e => { console.error(e); log('error', e.message); }));
 const STEP_CMDS = ['next', 'prev', 'reveal', 'skip', 'override', 'new-game'];
+// close (answers), close-dialogs and timer bypass the queue: they never wait for a step.
 
 function save() { state.timeline = tl?.data ?? state.timeline; store.save(state); transport?.kick(); }
 
@@ -221,14 +222,17 @@ async function boot() {
   const ghostMod = await tryImport('./ghost.js');
   if (ghostMod?.createGhost) ghost = await ghostMod.createGhost(hostApi);
 
+  if (tl.started && !tl.over && !state.view.enterScores) state.view.enterScores = S.scores(state);
+  tl.on('op', () => progress());
   await render();
+  progress();
   save();
   setInterval(timers, 500);
   setInterval(() => mid?.tick().catch?.(e => console.warn('midnight', e)), 1000);
   mountSettings();
   addEventListener('keydown', e => {
     if (e.target.closest?.('input,textarea,select')) return;
-    const k = { ArrowRight: 'next', ' ': 'next', PageDown: 'next', ArrowLeft: 'prev', PageUp: 'prev', r: 'reveal' }[e.key];
+    const k = { ArrowRight: 'next', ' ': 'next', PageDown: 'next', ArrowLeft: 'prev', PageUp: 'prev', r: 'reveal', d: 'close-dialogs' }[e.key];
     if (k) { e.preventDefault(); command(k, {}, true); }
   });
 }
@@ -237,6 +241,7 @@ async function boot() {
 async function render() {
   if (!tl.started) return showLobby();
   if (tl.over) return stage.show('beginning', state.view.slide?.data || {}, 'wheel', 0.15, null);
+  if (state.view.board === tl.id && state.view.slide) { const v = state.view.slide; return stage.show(v.archetype, v.data, v.mode, v.w, null); }
   const round = await loadRound(tl.def.kind), ctx = makeCtx();
   if (round.resume) await round.resume(ctx);
   else if (state.view.slide) { const v = state.view.slide; await stage.show(v.archetype, v.data, v.mode, v.w, null); }
@@ -285,19 +290,27 @@ function makeCtx() {
     counter: text => stage.counter?.(text),
     say(line) { state.view.say = line || ''; save(); },
     // Opens an input on the phones. opts: {to: [pid], per: {pid: specPatch}, seconds, until, overlay, owner}
+    // v2 (user note 1): an input owned by the round is soft: its deadline is a guide, and it stays open
+    // until the round or the conductor closes it ('close answers', or next). opts.strict keeps the old
+    // behaviour; opts.clock === false opens it without any deadline (the minute rounds, note 6).
     ask(kind, spec = {}, opts = {}) {
       const iid = `${id}:${(state.view.nInput = (state.view.nInput || 0) + 1)}:${kind}`;
-      const until = opts.until ?? (opts.seconds ? Date.now() + opts.seconds * 1000 : null);
-      S.openInput(state, { id: iid, kind, spec, run: opts.run ?? currentRun(), seg: id, owner: opts.owner || 'round', to: opts.to || null, until, overlay: !!opts.overlay });
+      const owner = opts.owner || 'round';
+      const until = opts.clock === false ? null : (opts.until ?? (opts.seconds ? Date.now() + opts.seconds * 1000 : null));
+      S.openInput(state, { id: iid, kind, spec, run: opts.run ?? currentRun(), seg: id, owner, to: opts.to || null, until, overlay: !!opts.overlay });
       state.inputs[iid].per = opts.per || null;
+      if (owner === 'round' && !opts.strict) state.inputs[iid].soft = true;
+      if (opts.clock === false) state.inputs[iid].noClock = true;
       state.view.inputs = [...(state.view.inputs || []), iid];
       save();
       return iid;
     },
     close(iid) {
       const ids = iid ? [iid] : (state.view.inputs || []).filter(x => state.inputs[x]?.seg === id);
-      for (const x of ids) S.closeInput(state, x);
+      for (const x of ids) { S.closeInput(state, x); checkWaiter(x, true); }
       state.view.inputs = (state.view.inputs || []).filter(x => !ids.includes(x));
+      // the TV's phone cue goes when no answerable input is left open (v2 note 3)
+      if (state.view.slide?.data?.onPhone && !openAnswerable().length) ctx.update({ onPhone: null });
       save();
     },
     answers: iid => S.answersOf(state, iid),
@@ -336,7 +349,7 @@ function checkWaiter(iid, force = false) {
 
 // The room's three-option group choice (STORY §1.4). Resolves with the winning option id;
 // ties and silence break at random among the leaders.
-async function vote(options, { seconds = 20, prompt = 'What plays next?', kind = 'group-choice' } = {}) {
+async function vote(options, { seconds = 60, prompt = 'What plays next?', kind = 'group-choice' } = {}) {
   const ctx = makeCtx();
   const iid = ctx.ask(kind, { prompt, options }, { seconds, owner: 'vote' });
   const got = await waitFor(iid, { seconds });
@@ -445,7 +458,9 @@ async function runCommand2(cmd, args = {}, local = false) {
     if (res === 'reveal') await reveal(true);
     else if (!r?.override && args.kind === 'winner' && args.pid) S.addManual(state, { pid: args.pid, days: +(args.days ?? 30), reason: 'winner (manual)', run: currentRun() });
   }
-  else if (cmd === 'timer') { for (const iid of state.view.inputs || []) { const i = state.inputs[iid]; if (i) i.until = args.seconds ? Date.now() + args.seconds * 1000 : null; } }
+  else if (cmd === 'timer') setTimer(args);
+  else if (cmd === 'close') closeAnswers();
+  else if (cmd === 'close-dialogs') { const n = ghost?.closeDialogs?.() ?? 0; log('closed ghost dialogs', n); }
   else if (cmd === 'skip') { if (tl.can('skip').ok) await tl.apply('skip', {}, 'conductor'); }
   else if (cmd === 'alert') { alertWaiters.get(args.id)?.(args.action); }
   else if (cmd === 'new-game' && local) { store.clear(); location.search = '?new'; return; }
@@ -455,13 +470,86 @@ async function runCommand2(cmd, args = {}, local = false) {
 
 async function next() {
   if (!tl.started || tl.over) return enterNext();
+  if (state.view.board === tl.id) return enterNext();          // the scoreboard step is done
   const r = rounds[tl.def.kind], ctx = makeCtx();
   let res = r.next ? await r.next(ctx) : (!state.view.revealed?.[ctx.run] && r.reveal ? 'reveal' : 'done');
   if (res === 'reveal') { await reveal(); return; }
-  if (res === 'done') await enterNext();
+  if (res === 'done') { if (await scoreboardStep()) return; await enterNext(); }
 }
+
+// v2 (user note 10 / SPECS §5): after a segment that awarded days, the scoreboard is one extra step
+// before the next segment. Not before THE BEGINNING, which is the final scoreboard itself.
+async function scoreboardStep() {
+  const before = state.view.enterScores || {}, now = S.scores(state);
+  const moved = Object.fromEntries(Object.entries(now).map(([pid, d]) => [pid, d - (before[pid] ?? 0)]).filter(([, d]) => d > 0));
+  if (!Object.keys(moved).length) return false;
+  const nextId = tl.upcoming()[0];
+  if (!nextId || tl.contentId(nextId) === 'beginning' || tl.def.kind === 'beginning') return false;
+  const r = rounds[tl.def.kind];
+  if (r.end) await r.end(makeCtx());
+  makeCtx().close();
+  state.view.board = tl.id;
+  const seg = contentSeg(tl.id);
+  const players = publicPlayers().map(p => ({ ...p, days: now[p.pid] ?? 0, date: S.dayToDate(now[p.pid] ?? 0) })).sort((a, b) => b.days - a.days);
+  const data = { seg: tl.id, label: seg.label || '', title: seg.title || '', players, moved, rows: players };
+  // a stage without the scoreboard archetype (5c not merged) gets the final-scoreboard look instead
+  const arch = stage.archetypes && !stage.archetypes.includes('scoreboard') ? 'beginning' : 'scoreboard';
+  const mode = seg.mode ?? 'wheel', w = seg.w ?? 0.3;
+  state.view.slide = { archetype: arch, data, mode, w }; save();
+  await stage.show(arch, data, mode, w, null);
+  return true;
+}
+
+// The open inputs a player can answer (not the ghost's dialogs), in the order they opened.
+// 'show' is display only (the oracle's card on its own phone): nobody answers it.
+const openAnswerable = () => (state.view.inputs || []).map(iid => state.inputs[iid]).filter(i => i && !i.closed && !i.overlay && i.owner !== 'ghost' && i.kind !== 'show');
+
+// The conductor's 'close answers': every open input of this segment that a round owns closes now.
+function closeAnswers() {
+  if (!tl.started || tl.over) return;
+  const ids = openAnswerable().filter(i => i.seg === tl.id && i.owner === 'round').map(i => i.id);
+  if (!ids.length) return;
+  const c = makeCtx(); for (const x of ids) c.close(x);
+  log('answers closed', ids.join());
+}
+
+// +30 s (args.add) works also after the guide has run out; args.seconds sets it (0 = no deadline).
+// The minute rounds' inputs never get a clock (v2 note 6); the ghost's offers keep their strict 30 s.
+function setTimer(args = {}) {
+  const now = Date.now();
+  let until = null;
+  for (const i of openAnswerable()) {
+    if (i.noClock || i.owner === 'ghost') continue;
+    if (args.add != null) i.until = Math.max(now, i.until || now) + (+args.add) * 1000;
+    else i.until = args.seconds ? now + args.seconds * 1000 : null;
+    until ??= i.until;
+  }
+  if (state.view.slide?.data && 'until' in state.view.slide.data) makeCtx().update({ until });
+}
+
+// The running order for the progress bar on every slide (SPECS §5 contract, stage.progress).
+function progressData() {
+  const d = tl.data, out = [];
+  const base = (content.segments || []).map(s => s.id);
+  d.order.forEach((id, i) => {
+    const cs = contentSeg(id), replay = !!d.defs[id]?.of;
+    const state_ = i < d.cursor ? 'done' : i === d.cursor ? 'current' : replay ? 'replay' : 'next';
+    out.push({ id, label: cs.label || '', title: cs.title || '', state: state_ });
+  });
+  for (const id of d.dropped || []) {
+    const cs = contentSeg(id), k = base.indexOf(id);
+    let at = out.findIndex(e => !e.id.includes('~') && base.indexOf(e.id) > k);
+    if (at < 0) at = out.length;
+    out.splice(at, 0, { id, label: cs.label || '', title: cs.title || '', state: 'dropped' });
+  }
+  const at = d.cursor >= 0 && d.cursor < d.order.length ? out.findIndex(e => e.id === d.order[d.cursor]) : -1;
+  return { segments: out, at };
+}
+function progress() { try { stage?.progress?.(progressData()); } catch (e) { log('progress failed', e.message); } }
+
 async function reveal(again = false) {
   if (!tl.started || tl.over) return;
+  if (state.view.board === tl.id) return;
   const r = rounds[tl.def.kind]; if (!r.reveal) return;
   const ctx = makeCtx(), run = ctx.run, item = tl.queue()?.current ?? null;
   if (state.view.revealed?.[run] && !again) return;
@@ -473,19 +561,29 @@ async function reveal(again = false) {
   (state.view.revealed ||= {})[run] = true;
 }
 async function enterNext() {
-  if (tl.started && !tl.over) { const r = rounds[tl.def.kind]; if (r.end) await r.end(makeCtx()); makeCtx().close(); }
-  state.view.inputs = []; state.view.say = ''; state.view.slide = null;
+  if (tl.started && !tl.over && state.view.board !== tl.id) { const r = rounds[tl.def.kind]; if (r.end) await r.end(makeCtx()); makeCtx().close(); }
+  state.view.inputs = []; state.view.say = ''; state.view.slide = null; state.view.board = null;
   const id = await tl.advance();   // awaits the 'exit' hooks: a ghost fork happens here
+  progress();
   if (!id) { await stage.show('beginning', {}, 'wheel', 0.15, null); return; }
+  state.view.enterScores = S.scores(state);
   await (await loadRound(tl.def.kind)).start?.(makeCtx());
 }
 async function prev() {
   if (!tl.started) return;
+  if (state.view.board === tl.id) {                     // back from the scoreboard step to the round's last slide
+    state.view.board = null;
+    const r0 = rounds[tl.def.kind], c0 = makeCtx();
+    if (r0.resume) await r0.resume(c0); else await r0.start?.(c0);
+    return;
+  }
   const r = rounds[tl.def.kind];
   if (r.prev && (await r.prev(makeCtx())) !== 'back') return;
-  if (tl.data.cursor === 0) { tl.data.cursor = -1; await showLobby(); return; }
+  if (tl.data.cursor === 0) { tl.data.cursor = -1; state.view.board = null; await showLobby(); progress(); return; }
   makeCtx().close(); state.view.inputs = [];
   await tl.retreat();
+  state.view.board = null; state.view.enterScores = S.scores(state);
+  progress();
   const r2 = await loadRound(tl.def.kind), ctx = makeCtx();
   if (r2.resume) await r2.resume(ctx); else await r2.start?.(ctx);
 }
@@ -504,7 +602,7 @@ async function timers() {
   }
   for (const iid of [...(state.view.inputs || [])]) {
     const i = state.inputs[iid];
-    if (i?.until && now >= i.until && !i.closed) {
+    if (i?.until && now >= i.until && !i.closed && !i.soft) {   // a soft input stays open past its guide
       S.closeInput(state, iid); state.view.inputs = state.view.inputs.filter(x => x !== iid);
       checkWaiter(iid, true);
       const r = i.owner === 'round' && i.seg === tl.id ? rounds[tl.def.kind] : null;
@@ -537,15 +635,41 @@ function broadcast() {
     players: S.players(state).map(p => ({ pid: p.pid, name: p.name })),
     scores: S.scores(state),
     acks: S.acks(state),
-    cond: {
-      label: seg ? `${seg.label} · ${seg.title}` : 'lobby',
-      count: first ? first.done.length : 0, total: Object.keys(state.players).length,
-      until: first?.until ?? null,
-      items: tl?.queue() ? tl.remaining().length : null,
-      alert: state.view.alert || null,
-      revealed: !!(tl?.started && !tl.over && state.view.revealed?.[currentRun()]),
-    },
+    cond: condInfo(seg, first),
     ...(mid ? mid.patch() : {}),
+  };
+}
+
+// The conductor's panel (SPECS §5 contract, user notes 1, 2): answer progress, notes, scores, dialogs.
+// The item note travels only after its reveal: nothing in the broadcast may give an answer away before.
+function condInfo(seg, first) {
+  const live = !!(tl?.started && !tl.over);
+  const all = S.players(state);
+  const prim = live ? openAnswerable().find(i => i.seg === tl.id) : null;
+  const addressed = prim ? (prim.to || all.map(p => p.pid)) : [];
+  const got = prim ? state.answers[prim.id] || {} : {};
+  const missing = addressed.filter(pid => !(pid in got)).map(pid => state.players[pid]?.name ?? '?');
+  const revealed = !!(live && state.view.revealed?.[currentRun()]);
+  let item = null;
+  if (live && revealed) {
+    const cur = tl.queue()?.current;
+    const deck = content.decks?.[tl.def.kind];
+    if (cur && Array.isArray(deck)) item = deck.find(d => d.id === cur)?.note ?? null;
+  }
+  const sc = S.scores(state);
+  return {
+    label: seg ? `${seg.label} · ${seg.title}` : 'lobby',
+    count: prim ? addressed.length - missing.length : 0, total: prim ? addressed.length : all.length,
+    answered: prim ? addressed.length - missing.length : 0, missing, allIn: !!prim && addressed.length > 0 && !missing.length,
+    input: prim ? { id: prim.id, kind: prim.kind, soft: !!prim.soft, clock: !prim.noClock } : null,
+    until: prim?.until ?? first?.until ?? null,
+    items: tl?.queue() ? tl.remaining().length : null,
+    alert: state.view.alert || null,
+    revealed,
+    board: !!(live && state.view.board === tl.id),
+    notes: { seg: seg?.host ?? null, item },
+    scores: all.map(p => ({ name: p.name, days: sc[p.pid] ?? 0, date: S.dayToDate(sc[p.pid] ?? 0) })).sort((a, b) => b.days - a.days),
+    dialogs: (() => { try { return ghost?.openDialogs?.() || []; } catch { return []; } })(),
   };
 }
 
@@ -582,5 +706,7 @@ window.WAY = {
   playerUrl: () => playerUrl(), conductorUrl: () => conductorUrl(),
   get timeline() { return tl; }, get stage() { return stage; }, get transport() { return transport; },
   cmd: (name, args) => command(name, args, true),
+  progress: () => progressData(),   // what stage.progress last got (v2 note 9)
+  get ghost() { return ghost; },
   api: hostApi,
 };

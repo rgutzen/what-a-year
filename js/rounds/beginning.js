@@ -6,7 +6,7 @@
 // Each step after the first emits a timeline 'reveal' mark with {step}. The winner is the player with
 // most days (all tied players, if tied); it is written into the time capsule as openedBy.
 import { listJoin, fill, dateIn2027 } from '../scoring.js';
-import { show, resumeView, counter, playerRow } from './_lib.js';
+import { show, resumeView, counter, playerRow, ghostName } from './_lib.js';
 import { saveCapsule } from './sealed.js';
 
 export function standings(ctx) {
@@ -39,7 +39,11 @@ async function step(ctx, i, transition = null) {
   if (i === 3) {
     await show(ctx, 'beginning', { ...base, line: '' });
     // The System's question. 3a's ghost may show H15a here instead; it then sets store.restartShown.
-    if (!st.restartShown) { st.restartShown = true; st.dialog = ctx.dialog?.({ title: '2026', text: 'Restart the year?', buttons: ['Yes'], place: 'center' }) ?? null; }
+    if (!st.restartShown) {
+      const h = (ctx.content?.haunts || ctx.content?.ghost?.haunts || []).find(x => x.id === 'H15a')?.dialog || {};
+      st.restartShown = true;
+      st.dialog = ctx.dialog?.({ title: ghostName(ctx), text: h.text ?? 'Restart the year?', buttons: h.buttons ?? ['Yes'], place: 'center' }) ?? null;
+    }
     return;
   }
   if (i === 4) {

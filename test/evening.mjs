@@ -6,6 +6,9 @@
 // (button 0). The conductor presses "next" until The Beginning; in item-heavy rounds it skips after
 // a few items. The room keeps "What year was this?" in the first fork and Consensus in the second, so
 // the evening plays one drop each and the C2 rewind (H9f). Then both clocks jump to 00:00.
+// v2 (item 5b): the conductor phone does not join or play; it only steers. The run also checks the
+// phone cue and TV = phone prompt (note 3), soft inputs (note 1), the Red split (note 7), the persistent
+// TV-only ghost dialogs and the conductor's close button (note 5), and the scoreboard step (note 10).
 
 import fs from 'node:fs';
 import { startServer, relayFor, launch, openHost, openPhone, until, checker, newSink, sleep } from './lib.mjs';
@@ -80,13 +83,16 @@ try {
   await Promise.all(phones.map((p, i) => until(() => p.page.evaluate(n => window.WAY.join(n), 'Player ' + i), { label: p.name + ' join' })));
   await until(() => H(n => Object.keys(window.WAY.state().players).length >= n, N), { timeout: 60000, label: `${N} joined` });
   check(true, `${N} phones joined`, `${((Date.now() - t0) / 1000).toFixed(1)} s`);
-  // the conductor plays too, joining last (so H1b, which goes to the second joiner, is not about it)
-  await until(() => cond.page.evaluate(n => window.WAY.join(n), 'Conductor'), { label: 'conductor join' });
-  await until(() => H(n => Object.keys(window.WAY.state().players).length >= n, N + 1), { timeout: 30000, label: 'conductor joined' });
+  // v2 note 2: the conductor does not join; its phone shows no join screen and no input
+  await sleep(1500);
+  const cv = await cond.page.evaluate(() => ({ cur: window.WAY.current(), main: getComputedStyle(document.querySelector('#main')).display }));
+  check(!cv.cur && cv.main === 'none' && (await H(() => Object.keys(window.WAY.state().players).length)) === N, 'v2 note 2: the conductor phone shows no join screen, no input, and is not a player', JSON.stringify(cv));
   const condPid = await cond.page.evaluate(() => window.WAY.pid);
+  const titles = await H(() => window.WAY.api.content.ghost?.titles || {});
 
   // autopilots
-  const pilots = [...phones, cond].map((p, i) => (async () => { while (!stopPilots) { try { await p.page.evaluate(pilotStep, { PNG, KEEP, i }); } catch {} await sleep(400); } })());
+  const pilots = phones.map((p, i) => (async () => { while (!stopPilots) { try { await p.page.evaluate(pilotStep, { PNG, KEEP, i }); } catch {} await sleep(400); } })());
+  const v2 = { cueBad: [], cueSeen: 0, softBad: [], softSeen: 0, redAskedCount: false, redReturnedCount: false, boards: new Set(), dialogsShown: 0, dialogsClosed: null, condInput: false };
 
   const step = async (cmd, label) => {
     const key = await H(() => window.WAY.broadcast().stepKey);
@@ -101,6 +107,33 @@ try {
       open: (window.WAY.state().view.inputs || []).map(i => window.WAY.state().inputs[i]).filter(i => i && !i.closed && !i.overlay && i.owner !== 'ghost').map(i => ({ id: i.id, n: Object.keys(window.WAY.state().answers[i.id] || {}).length, need: i.to ? i.to.length : Object.keys(window.WAY.state().players).length })),
       items: window.WAY.timeline.history().filter(e => e.ev === 'item' && e.seg === window.WAY.timeline.id).length, heavy: !!window.WAY.timeline.queue() }));
     if (st.id && visited.at(-1) !== st.id) visited.push(st.id);
+    // v2 checks on the live slide and the open inputs
+    const live = await H(() => { const s = window.WAY.state(), sl = s.view.slide; const ins = (s.view.inputs || []).map(i => s.inputs[i]).filter(i => i && !i.closed && !i.overlay && i.owner === 'round');
+      return { arch: sl?.archetype, prompt: sl?.data?.prompt ?? null, onPhone: sl?.data?.onPhone ?? null, until: sl?.data?.until ?? null, board: s.view.board || null,
+        ins: ins.map(i => ({ id: i.id, kind: i.kind, prompt: i.spec?.prompt ?? null, soft: !!i.soft, guide: i.until ? i.until - i.openedAt : null, noClock: !!i.noClock, per: !!i.per, to: !!i.to })) }; });
+    if (live.board) v2.boards.add(live.board);
+    if (live.ins.length && live.arch === 'question') {
+      v2.cueSeen++;
+      const first = live.ins[0];
+      if (!live.onPhone) v2.cueBad.push(`${st.id}: no onPhone`);
+      if (first.prompt && !first.per && !first.to && live.prompt !== first.prompt) v2.cueBad.push(`${st.id}: TV "${live.prompt}" ≠ phone "${first.prompt}"`);
+    }
+    for (const i of live.ins) { v2.softSeen++; if (!i.soft || (i.guide != null && i.guide < 59000) || (/^minute/.test(st.id) && (i.guide != null || live.until != null))) v2.softBad.push(`${st.id} ${i.kind} soft=${i.soft} guide=${i.guide}`); }
+    if (st.id === 'red-asked' && live.ins.some(i => i.kind === 'number')) v2.redAskedCount = true;
+    if (st.id === 'red-returned' && live.ins.some(i => i.kind === 'number')) v2.redReturnedCount = true;
+    if (await cond.page.evaluate(() => !!window.WAY.current())) v2.condInput = true;
+    // v2 note 5: TV-only presence dialogs stay open; the conductor sees their number and closes them
+    if (v2.dialogsClosed == null && st.id !== 'end') {   // the first time a TV-only presence is open after THE END
+      const n = await cond.page.evaluate(() => window.WAY.pub()?.cond?.dialogs?.length || 0);
+      const btn = await cond.page.evaluate(() => document.querySelector('#conductor .close-dialogs')?.textContent || '');
+      v2.dialogsShown = n;
+      if (n) {
+        await cond.page.evaluate(() => window.WAY.cmd('close-dialogs'));
+        await until(() => cond.page.evaluate(() => (window.WAY.pub()?.cond?.dialogs?.length || 0) === 0), { timeout: 10000, label: 'ghost dialogs closed' }).catch(() => {});
+        v2.dialogsClosed = await H(() => window.WAY.broadcast().cond.dialogs.length + window.WAY.stage.dialogs().filter(d => /Results loaded/.test(d.spec?.text || '')).length);
+        check(/\(\d+\)/.test(btn), 'v2 note 5: the conductor shows "close ghost dialogs (n)"', btn);
+      } else if (st.id === 'ghosts') v2.dialogsClosed = -1;   // none ever showed: give up
+    }
     if (st.over || (st.id === 'beginning' && s > 0 && (await H(() => window.WAY.state().rounds?.beginning?.step >= 4)))) break;
     // let the phones answer (at most 10 s per open input)
     if (st.open.some(o => o.n < o.need)) { try { await until(() => H(ids => ids.every(([id, need]) => Object.keys(window.WAY.state().answers[id] || {}).length >= need), st.open.map(o => [o.id, o.need])), { timeout: 10000, label: 'answers' }); } catch {} }
@@ -127,14 +160,34 @@ try {
   check(pr.n === 1 && pr.h2a, 'the real Prophecy reveal is marked once and H2a fires then', JSON.stringify(pr));
   const gh = await H(() => { const s = window.WAY.state(); return { cpid: s.conductorPid, picked: (s.ghost.results || []).map(r => r.pid).filter(Boolean), to: Object.values(s.inputs).filter(i => i.owner === 'ghost' && i.to).flatMap(i => i.to) }; });
   check(gh.cpid === condPid && gh.picked.length >= 3 && !gh.picked.includes(condPid) && !gh.to.includes(condPid), 'the ghost never picks the conductor\'s phone (review-3 #3)', `${gh.picked.length} offers, ${gh.to.length} one-phone dialogs`);
-  check(days.length === N + 1 && days.every(d => d > 0) && new Set(days).size > 1, 'every player scored days, and the scores differ', `min ${Math.min(...days)}, max ${Math.max(...days)}`);
+  check(days.length === N && days.every(d => d > 0) && new Set(days).size > 1, 'every player scored days, and the scores differ', `min ${Math.min(...days)}, max ${Math.max(...days)}`);
   const c2 = await H(() => { const a = window.WAY.state().awards || {}; return { first: (a['consensus/C2'] || []).length, again: (a['consensus/C2#2'] || []).length, days: (a['consensus/C2#2'] || []).reduce((t, x) => t + x.days, 0) }; });
   check(c2.first > 0 && c2.again > 0 && c2.days > 0, 'the rewound C2 scored again: awards under consensus/C2 and under consensus/C2#2', JSON.stringify(c2));
   const leak = await H(() => { const t = JSON.stringify(window.WAY.state()) + JSON.stringify(window.WAY.broadcast()); return /kept by/.test(t); });
   check(!leak, 'a kept midnight message never reaches the host: not in its state, not in the broadcast');
   check(await H(() => !!localStorage.getItem('way:capsule') && JSON.parse(localStorage.getItem('way:capsule')).predictions?.length > 0), 'the time capsule is saved on the host');
   check(await H(() => (window.WAY.state().ghost?.fired || []).length >= 15), 'the ghost haunted', `${await H(() => window.WAY.state().ghost?.fired?.length)} haunt points fired`);
-  check(await H(() => window.WAY.state().ghost?.title === '2026'), 'after Round 4 the ghost is named "2026"');
+  check(await H(t => window.WAY.state().ghost?.title === t, titles.named), `after Round 4 the ghost is named "${titles.named}" (content.ghost.titles.named)`);
+  // ---------- v2 summary checks ----------
+  check(v2.cueSeen >= 8 && !v2.cueBad.length, 'v2 note 3: every question slide with an open phone input sets onPhone and shows the phone\'s own prompt', `${v2.cueSeen} slides${v2.cueBad.length ? '; ' + v2.cueBad.slice(0, 4).join(' | ') : ''}`);
+  check(v2.softSeen > 0 && !v2.softBad.length, 'v2 notes 1, 6: every round input is soft with a guide of at least 60 s; the minute rounds have no clock', v2.softBad.slice(0, 4).join(' | '));
+  check(!v2.redAskedCount && v2.redReturnedCount, 'v2 note 7: Red-asked asks only yes/no; Red-returned asks the count', JSON.stringify({ asked: v2.redAskedCount, returned: v2.redReturnedCount }));
+  check(v2.dialogsShown >= 1 && v2.dialogsClosed === 0, 'v2 note 5: TV-only ghost dialogs stayed open until the conductor closed them', JSON.stringify({ shown: v2.dialogsShown, openAfter: v2.dialogsClosed }));
+  check(!v2.condInput, 'v2 note 2: the conductor phone never showed an input');
+  { const pg = await H(() => window.WAY.progress());
+    const st = Object.fromEntries(pg.segments.map(x => [x.id, x.state]));
+    check(st.thennow === 'dropped' && st.descendants === 'dropped' && st['consensus~1'] === 'done' && ['current', 'done'].includes(st.beginning) && st.end === 'done' && pg.segments.every(x => x.label != null && x.title != null),
+      'v2 note 9: stage.progress data: dropped segments in place, the replay, the current segment', pg.segments.map(x => `${x.id}:${x.state}`).join(' ')); }
+  { // v2 note 10: every segment that awarded days was followed by the scoreboard step (except before THE BEGINNING)
+    const aw = await H(() => { const s = window.WAY.state(), tl = window.WAY.timeline; const out = {};
+      for (const [run, list] of Object.entries(s.awards || {})) { const seg = run.split('/')[0]; if (list.some(a => a.days > 0)) out[seg] = true; }
+      return { segs: Object.keys(out), order: tl.data.order }; });
+    const want = visited.filter(id => { const c = id.replace(/~\d+$/, ''); const nextV = visited[visited.indexOf(id) + 1]; return aw.segs.includes(c) && nextV && nextV !== 'beginning' && !id.includes('~'); });
+    const miss = want.filter(id => !v2.boards.has(id));
+    check(want.length >= 4 && !miss.length, 'v2 note 10: a scoreboard step followed every segment that awarded days', `${want.length} segments; boards: ${[...v2.boards].join(',')}${miss.length ? '; missing: ' + miss.join(',') : ''}`);
+    const arch = await H(() => window.WAY.stage.archetypes?.includes('scoreboard') ? 'scoreboard' : 'beginning (fallback: stage has no scoreboard yet)');
+    console.log('  scoreboard archetype used:', arch);
+  }
 
   // ---------- midnight ----------
   const shared = await H(() => window.WAY.broadcast().midnight?.shared?.length || 0);
@@ -160,7 +213,7 @@ try {
   check(p1.some(t => t.includes('kept by 1')) && !p0.some(t => t.includes('kept by')), 'a kept message opens only on its own phone');
   check(!p0.concat(p1).some(t => /Player \d/.test(t)), 'midnight messages carry no names');
   await until(() => H(() => window.WAY.state().midnightPlayed && window.WAY.state().ghost?.fired?.includes('H00a')), { timeout: 15000, label: 'host midnight' });
-  check(await H(() => window.WAY.state().ghost.title === '2026 (not responding)'), 'the TV: 2026 stops responding at 00:00');
+  check(await H(t => window.WAY.state().ghost.title === t, titles.closed), 'the TV: 2026 stops responding at 00:00');
   // review-3 #6: the TV's "not responding" dialog fades before the truths and never covers them
   await until(() => H(() => window.__hung.some(e => e[0] === '-')), { timeout: 10000, label: 'the TV dialog closes' }).catch(() => {});
   const hung = await H(() => window.__hung);

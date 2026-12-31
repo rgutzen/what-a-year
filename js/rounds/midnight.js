@@ -5,7 +5,7 @@
 // (every decree and room-decided year) are collected into store.truths for the 00:00 slide.
 // +14 for every player when the round ends (equal award).
 import { equalAwards } from '../scoring.js';
-import { show, resumeView, roundCard, counter, phoneVoice, playerPids, manualOr, override, sigilOf, allTruths, revealStep } from './_lib.js';
+import { show, resumeView, roundCard, counter, phoneVoice, playerPids, manualOr, override, sigilOf, allTruths, revealStep, guideSeconds, phoneCue } from './_lib.js';
 
 export function sharedOf(ctx) {
   const st = ctx.store;
@@ -19,11 +19,11 @@ const mod = {
   async next(ctx) {
     const st = ctx.store;
     if (st.phase === 'card') {
-      const p = ctx.seg.phone?.message || {}, secs = p.seconds ?? 90;
+      const p = ctx.seg.phone?.message || {}, secs = guideSeconds(p.seconds ?? 90);
       st.input = ctx.ask('midnight', { prompt: p.prompt, keep: p.keep, share: p.share, voice: phoneVoice(ctx, 'writing') }, { seconds: secs });
       st.phase = 'write';
       counter(ctx);
-      await show(ctx, 'question', { prompt: ctx.seg.tv?.prompt, input: st.input, count: 0, total: ctx.players().length, until: ctx.now() + secs * 1000 });
+      await show(ctx, 'question', { prompt: p.prompt || ctx.seg.tv?.prompt, input: st.input, onPhone: phoneCue(ctx), count: 0, total: ctx.players().length, until: ctx.now() + secs * 1000 });
       return;
     }
     if (st.phase === 'write') return revealStep(ctx, mod);

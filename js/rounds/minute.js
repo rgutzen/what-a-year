@@ -4,9 +4,10 @@
 // ctx.peek(seg.from) and shows both rows with both medians and names the steadiest player (no points).
 // Chaos 'plus-second' (H13b): this run is scored against 61.0 s, and the reveal says so.
 import { scoreMinute, steadiest, seconds, fill } from '../scoring.js';
-import { show, resumeView, roundCard, counter, phoneVoice, runOf, override, manualOr, effectOf, ok, no, clockOf, clockTokens, revealStep } from './_lib.js';
+import { ghostName, show, resumeView, roundCard, counter, phoneVoice, runOf, override, manualOr, effectOf, ok, no, clockOf, clockTokens, revealStep, phoneCue, promptOf } from './_lib.js';
 
-const TAP_SECONDS = 150;   // the input closes on its own after 2.5 min, in case the host forgets
+// v2 (user note 6): no countdown and no running time, on the TV or the phone: the input has no deadline
+// (until: null) and the slide no `until`. It stays open until the conductor's next (or 'close answers').
 const isAgain = ctx => (ctx.seg.run ?? (ctx.seg.from ? 2 : 1)) === 2;
 const targetOf = ctx => runOf(ctx).target ?? ctx.seg.scoring?.target ?? 60000;
 
@@ -22,10 +23,10 @@ const mod = {
     const st = ctx.store;
     if (st.phase === 'card') {
       const p = ctx.seg.phone?.tap || {};
-      st.input = ctx.ask('timed-tap', { prompt: p.prompt, start: p.start ?? 'START', stop: p.stop ?? 'STOP', voice: phoneVoice(ctx, 'before') }, { seconds: TAP_SECONDS });
+      st.input = ctx.ask('timed-tap', { prompt: p.prompt, start: p.start ?? 'START', stop: p.stop ?? 'STOP', voice: phoneVoice(ctx, 'before') }, { clock: false });
       st.openedAt = ctx.now(); st.phase = 'ask';
       counter(ctx);
-      await show(ctx, 'question', { prompt: ctx.seg.tv?.prompt, input: st.input, count: 0, total: ctx.players().length, until: ctx.now() + TAP_SECONDS * 1000 });
+      await show(ctx, 'question', { prompt: promptOf(p, ctx.seg.tv?.prompt), input: st.input, onPhone: phoneCue(ctx), count: 0, total: ctx.players().length });
       return;
     }
     if (st.phase === 'ask') return revealStep(ctx, mod);
@@ -42,9 +43,9 @@ const mod = {
     const res = result(ctx);
     st.values = res.values; st.median = res.median;
     const closest = res.rows.filter(x => x.days > 0).map(x => ({ pid: x.pid, name: ctx.name(x.pid), value: x.value, days: x.days, rank: x.rank }));
-    const extra = r.plusSecond ? fill(ctx.seg.tv?.plusSecond ?? 'This minute had 61 seconds, at the request of [Name].', { Name: r.chaosBy ? ctx.name(r.chaosBy) : '2026' }) : null;
+    const extra = r.plusSecond ? fill(ctx.seg.tv?.plusSecond ?? 'This minute had 61 seconds, at the request of [Name].', { Name: r.chaosBy ? ctx.name(r.chaosBy) : ghostName(ctx) }) : null;
     if (!isAgain(ctx)) {
-      const line = fill(ctx.seg.host?.reveal?.[0] ?? 'In this room, a minute lasts [median] seconds. [Shortest] lives fast. [Longest] has all the time in the world.',
+      const line = fill(ctx.seg.tv?.reveal ?? ctx.seg.host?.reveal?.[0] ?? 'In this room, a minute lasts [median] seconds. [Shortest] lives fast. [Longest] has all the time in the world.',
         { median: seconds(res.median), Shortest: res.shortest ? ctx.name(res.shortest) : '—', Longest: res.longest ? ctx.name(res.longest) : '—' });
       await show(ctx, 'echo', { rows: [row(clockOf(ctx, ctx.id) ?? 'now', res)], closest, target: res.target, median: res.median,
         medianLabel: seconds(res.median), shortest: res.shortest, longest: res.longest, line, extra }, { transition: 'eclipse' });

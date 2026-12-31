@@ -5,7 +5,7 @@
 // as a file on the laptop (the reveal tries it once). #15 adds the winner (openedBy).
 // Chaos 'ghost-prediction' (H12b): the ghost's "2026 will not end." at 100 %, author "2026".
 import { timeCapsule, confidenceOf, fill } from '../scoring.js';
-import { show, resumeView, roundCard, counter, phoneVoice, manualOr, override, effectOf, ok, no, sigilOf, revealStep } from './_lib.js';
+import { ghostName, show, resumeView, roundCard, counter, phoneVoice, manualOr, override, effectOf, ok, no, sigilOf, revealStep, guideSeconds, phoneCue, promptOf } from './_lib.js';
 
 export const CAPSULE_KEY = 'way:capsule';
 export const GHOST_PREDICTION = { pid: null, name: '2026', sigil: null, text: '2026 will not end.', confidence: 100 };
@@ -16,7 +16,7 @@ export function predictionsOf(ctx) {
     pid, name: ctx.name(pid), sigil: sigilOf(ctx, pid),
     text: String(v?.fields?.prediction ?? '').trim(), confidence: confidenceOf(v?.fields?.confidence) ?? 50,
   })).filter(p => p.text);
-  if (st.ghost) list.push({ ...GHOST_PREDICTION });
+  if (st.ghost) list.push({ ...GHOST_PREDICTION, name: ghostName(ctx) });
   return list;
 }
 
@@ -39,12 +39,12 @@ const mod = {
   async next(ctx) {
     const st = ctx.store;
     if (st.phase === 'card') {
-      const p = ctx.seg.phone?.predict || {}, secs = p.seconds ?? 120;
+      const p = ctx.seg.phone?.predict || {}, secs = guideSeconds(p.seconds ?? 120);
       const fields = (p.fields || []).map(f => ({ ...f, voice: phoneVoice(ctx, f.key) }));
       st.input = ctx.ask('longtext', { prompt: p.prompt, fields }, { seconds: secs });
       st.phase = 'write';
       counter(ctx);
-      await show(ctx, 'question', { prompt: ctx.seg.tv?.intro, input: st.input, count: 0, total: ctx.players().length, until: ctx.now() + secs * 1000 });
+      await show(ctx, 'question', { prompt: promptOf(p, ctx.seg.tv?.intro), input: st.input, onPhone: phoneCue(ctx), count: 0, total: ctx.players().length, until: ctx.now() + secs * 1000 });
       return;
     }
     if (st.phase === 'write') return revealStep(ctx, mod);

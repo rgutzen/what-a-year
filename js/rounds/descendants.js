@@ -5,7 +5,7 @@
 // "2026" and its votes give days to nobody. Chaos 'winner-first' (H10c): the top three first to third.
 // Each reveal step after the first emits a timeline 'reveal' mark.
 import { scoreDescendants } from '../scoring.js';
-import { show, resumeView, roundCard, counter, phoneVoice, manualOr, override, effectOf, ok, no, revealStep } from './_lib.js';
+import { ghostName, show, resumeView, roundCard, counter, phoneVoice, manualOr, override, effectOf, ok, no, revealStep, guideSeconds, phoneCue } from './_lib.js';
 
 export const GHOST_ENTRY = 'They ended a perfectly good year every December, on purpose, and celebrated.';
 
@@ -18,7 +18,7 @@ function entriesOf(ctx) {
   return list;
 }
 const result = ctx => scoreDescendants(ctx.store.entries || [], ctx.store.vote ? ctx.answers(ctx.store.vote) : {}, ctx.seg.scoring || {});
-const author = (ctx, e) => (e.pid ? ctx.name(e.pid) : '2026');
+const author = (ctx, e) => (e.pid ? ctx.name(e.pid) : ghostName(ctx));
 
 function stepData(ctx) {
   const st = ctx.store, top = st.top || [];
@@ -29,7 +29,7 @@ function stepData(ctx) {
     return { acc: `2126.${String(41 + ti).padStart(4, '0')}`, text: e.text, votes: e.votes, rank: ti + 1, ...(named ? { name: author(ctx, e), pid: e.pid } : {}) };
   });
   const last = (st.si ?? 0) >= top.length * 2 - 1;
-  return { prompt: ctx.seg.tv?.intro, entries, line: last ? (ctx.seg.host?.reveal?.[0] ?? '') : '' };
+  return { prompt: ctx.seg.tv?.intro, entries, line: last ? (ctx.seg.tv?.reveal ?? ctx.seg.host?.reveal?.[0] ?? '') : '' };
 }
 
 const mod = {
@@ -37,11 +37,11 @@ const mod = {
   async next(ctx) {
     const st = ctx.store, ph = ctx.seg.phone || {};
     if (st.phase === 'card') {
-      const secs = ph.write?.seconds ?? 90;
+      const secs = guideSeconds(ph.write?.seconds ?? 90);
       st.write = ctx.ask('text', { prompt: ph.write?.prompt, max: ph.write?.max ?? 80, voice: phoneVoice(ctx, 'write') }, { seconds: secs });
       st.phase = 'write';
       counter(ctx);
-      await show(ctx, 'question', { prompt: ctx.seg.tv?.intro, input: st.write, count: 0, total: ctx.players().length, until: ctx.now() + secs * 1000 });
+      await show(ctx, 'question', { prompt: ph.write?.prompt || ctx.seg.tv?.intro, input: st.write, onPhone: phoneCue(ctx), count: 0, total: ctx.players().length, until: ctx.now() + secs * 1000 });
       return;
     }
     if (st.phase === 'write') {
@@ -50,9 +50,9 @@ const mod = {
       if (st.entries.length < 2) { st.phase = 'vote'; return revealStep(ctx, mod); }
       const all = st.entries.map(e => ({ id: e.id, text: e.text }));
       const per = Object.fromEntries(ctx.players().map(p => [p.pid, { entries: all.filter(e => st.entries.find(x => x.id === e.id).pid !== p.pid) }]));
-      st.vote = ctx.ask('vote-entries', { prompt: ph.vote?.prompt ?? 'Which one is the most absurd?', entries: all, voice: phoneVoice(ctx, 'vote') }, { per, seconds: 60 });
+      st.vote = ctx.ask('vote-entries', { prompt: ph.vote?.prompt ?? 'Which one is the most absurd?', entries: all, voice: phoneVoice(ctx, 'vote') }, { per, seconds: guideSeconds(ph.vote?.seconds) });
       st.phase = 'vote';
-      await show(ctx, 'museum', { prompt: ph.vote?.prompt, entries: st.entries.map((e, i) => ({ acc: `2126.${String(41 + i).padStart(4, '0')}`, text: e.text })), input: st.vote, count: 0, total: ctx.players().length });
+      await show(ctx, 'museum', { prompt: ph.vote?.prompt, onPhone: phoneCue(ctx), entries: st.entries.map((e, i) => ({ acc: `2126.${String(41 + i).padStart(4, '0')}`, text: e.text })), input: st.vote, count: 0, total: ctx.players().length });
       ctx.save();
       return;
     }
