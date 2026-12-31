@@ -3,6 +3,7 @@
 // (ARCHITECTURE § Input components). A missing component falls back to the stubs below.
 
 import { parseFragment, phoneTransport } from './transport.js';
+import { phoneMidnight } from './midnight.js';
 
 export const INPUT_KINDS = ['join', 'number', 'yesno', 'text', 'longtext', 'choice', 'draw', 'vote-players', 'vote-entries',
   'group-choice', 'guess-author', 'timed-tap', 'ask', 'midnight'];
@@ -102,7 +103,7 @@ const componentFor = kind => components[kind] || BUILTIN[kind] || STUB[kind] || 
 // ---------- boot ----------
 
 const frag = parseFragment(location.hash);
-let pub = null, transport = null, conductor = null;
+let pub = null, transport = null, conductor = null, mid = null;
 let pid, done, localStore;
 const mounted = { main: null, overlay: null };   // {id, kind, el, send}
 
@@ -128,13 +129,17 @@ async function boot() {
     conductor = m.mountConductor($('#conductor'), { send: (cmd, args = {}) => transport.send({ type: 'cmd', token: frag.token, cmd, args, at: pub?.stepKey ?? null }) });
     document.body.classList.add('is-conductor');
   }
+  let mroot = $('#midnight'); if (!mroot) { mroot = document.createElement('div'); mroot.id = 'midnight'; mroot.hidden = true; document.body.append(mroot); }
+  mid = phoneMidnight({ room: frag.room, pid, root: mroot });
   draw();
   setInterval(drawStatus, 1000);
+  setInterval(() => mid.tick(), 1000);
 }
 
 function onState(s) {
   if (pub && s.t < pub.t) return;        // two brokers can deliver out of order
   pub = s;
+  mid?.update(s);
   conductor?.update(s);
   draw();
 }
@@ -206,6 +211,7 @@ window.WAY = {
   tapOverlay: value => mounted.overlay ? (mounted.overlay.send(value), true) : false,
   current: () => mounted.main ? { id: mounted.main.id, kind: mounted.main.kind } : null,
   stats: () => transport?.stats(),
+  midnightOpen: () => !!mid?.open,
   cmd: (cmd, args) => conductor ? transport.send({ type: 'cmd', token: frag.token, cmd, args: args || {}, at: pub?.stepKey ?? null }) : null,
   forge: (cmd, args) => transport.send({ type: 'cmd', token: 'forged', cmd, args: args || {} }),
 };

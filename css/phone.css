@@ -240,3 +240,12 @@ button.never { background: transparent; border-style: dashed; font-family: var(-
   *, *::before, *::after { animation: none !important; transition: none !important; }
   .drawon { stroke-dashoffset: 0; }
 }
+
+/* 00:00 (js/midnight.js, 3b): the messages open on top of everything */
+#midnight { position: fixed; inset: 0; z-index: 50; background: #120b1f; color: #efe4cf; display: flex; align-items: center; justify-content: center; padding: 28px; }
+#midnight[hidden] { display: none; }
+#midnight .midnight-open { max-width: 30rem; text-align: center; }
+#midnight .voice { font: italic 1.6rem/1.35 'Iowan Old Style', 'Palatino Linotype', Palatino, P052, Georgia, serif; }
+#midnight .label { font: italic 1rem 'Iowan Old Style', Palatino, P052, Georgia, serif; color: #d9a441; margin-bottom: .6rem; }
+#midnight .msg { font: 1.35rem/1.45 'Iowan Old Style', Palatino, P052, Georgia, serif; white-space: pre-wrap; overflow-wrap: anywhere; max-height: 60vh; overflow-y: auto; }
+#midnight .next { margin-top: 2rem; min-height: 52px; min-width: 9rem; font: 1.05rem system-ui, sans-serif; border-radius: 26px; border: 2px solid #d9a441; background: transparent; color: #efe4cf; }

@@ -11,6 +11,7 @@ import * as S from './state.js';
 import { Timeline, createData } from './timeline.js';
 import { hostTransport, joinUrl, DEFAULT_BROKERS } from './transport.js';
 import qrcode from '../vendor/qrcode.mjs';
+import { hostMidnight, clock } from './midnight.js';
 
 const params = new URLSearchParams(location.search);
 const $ = (sel, el = document) => el.querySelector(sel);
@@ -162,7 +163,8 @@ async function tryImport(path) {
 // ---------- boot ----------
 
 const store = new S.Store(localStorage, params.get('store') || S.STORAGE_KEY);
-let state, content, tl, stage, oracle, ghost = null, transport;
+let state, content, tl, stage, oracle, ghost = null, transport, mid = null;
+let stepBusy = false, stableKey = '0.0';   // the broadcast shows the key of the last finished step (3b: stepKey race, reports/2c.md)
 const rounds = {};                 // kind → module
 const waiters = new Map();         // inputId → {resolve, need}
 // Step commands (next/prev/reveal/skip/override) run one after another; a round may await a vote
@@ -215,12 +217,14 @@ async function boot() {
 
   transport = await hostTransport({ room: state.room, key: state.key, brokers: brokersOf(), getBroadcast: broadcast, onMessage, log });
 
+  mid = hostMidnight({ state, content, stage });
   const ghostMod = await tryImport('./ghost.js');
   if (ghostMod?.createGhost) ghost = await ghostMod.createGhost(hostApi);
 
   await render();
   save();
   setInterval(timers, 500);
+  setInterval(() => mid?.tick().catch?.(e => console.warn('midnight', e)), 1000);
   mountSettings();
   addEventListener('keydown', e => {
     if (e.target.closest?.('input,textarea,select')) return;
@@ -379,6 +383,8 @@ const hostApi = {
     let pool = all.filter(p => !chosen.includes(p)); if (!pool.length) { state.ghostChosen = []; pool = all; }
     const pid = pool[Math.floor(Math.random() * pool.length)]; state.ghostChosen.push(pid); save(); return pid;
   },
+  now: () => clock(),
+  ghostScale: +(params.get('speed') || 1),
   save, log,
 };
 const alertWaiters = new Map();
@@ -421,6 +427,11 @@ function command(cmd, args = {}, local = false, at = null) {
 }
 async function runCommand(cmd, args = {}, local = false, at = null) {
   if (['next', 'prev', 'reveal'].includes(cmd) && at && at !== stepKey()) { log('stale', cmd, at, stepKey()); return; }
+  const isStep = STEP_CMDS.includes(cmd);
+  if (isStep) { stableKey = stepKey(); stepBusy = true; }
+  try { await runCommand2(cmd, args, local); } finally { if (isStep) { stepBusy = false; stableKey = stepKey(); } }
+}
+async function runCommand2(cmd, args = {}, local = false) {
   log('cmd', cmd, JSON.stringify(args));
   if (cmd === 'next') await next();
   else if (cmd === 'prev') await prev();
@@ -453,7 +464,7 @@ async function reveal(again = false) {
   const ctx = makeCtx(), run = ctx.run;
   if (state.view.revealed?.[run] && !again) return;
   tl.mark('reveal', { run, item: tl.queue()?.current ?? null });
-  await r.reveal(ctx);
+  if ((await r.reveal(ctx)) === false) return;   // too early: nothing revealed, so nothing scored (reports/2c.md)
   if (r.score) S.setAwards(state, run, (await r.score(ctx)) || []);
   (state.view.revealed ||= {})[run] = true;
 }
@@ -516,7 +527,7 @@ function broadcast() {
     v: 1, t: Date.now(), room: state.room,
     phase: !tl?.started ? 'lobby' : tl.over ? 'over' : 'live',
     seg: seg ? { id: tl.id, kind: tl.def.kind, label: seg.label || '', title: seg.title || '', w: seg.w ?? 0 } : null,
-    stepKey: tl ? stepKey() : '0.0',
+    stepKey: tl ? (stepBusy ? stableKey : stepKey()) : '0.0',
     inputs,
     say: state.view.say || '',
     players: S.players(state).map(p => ({ pid: p.pid, name: p.name })),
@@ -530,6 +541,7 @@ function broadcast() {
       alert: state.view.alert || null,
       revealed: !!(tl?.started && !tl.over && state.view.revealed?.[currentRun()]),
     },
+    ...(mid ? mid.patch() : {}),
   };
 }
 

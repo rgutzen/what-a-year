@@ -209,7 +209,7 @@ export async function createGhost(api, opts = {}) {
     if (op === 'chaos') {
       const r = api.round?.(); const res = r?.chaos?.(api.ctx(), { effect: args.effect, by });
       if (res && res.ok === false) { log('chaos refused', h.id, res.reason); return res; }
-      return tl.apply('chaos', { effect: args.effect }, 'ghost');
+      return tl.apply('chaos', { effect: args.effect }, by ? 'player' : 'ghost');
     }
     if (!tl.can(op, args).ok) { log('guard refused at apply', h.id, op); return null; }
     return tl.apply(op, op === 'skip' ? {} : args, by ? 'player' : 'ghost');
