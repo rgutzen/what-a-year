@@ -128,6 +128,10 @@ export async function createGhost(api, opts = {}) {
     const result = ctx.wait(iid, { need: to ? to.length : Math.max(1, players().length), seconds: seconds ?? 3600 });
     return { iid, result, close: () => { try { api.ctx().close(iid); } catch {} } };
   }
+  // A short line on one phone, shown over its screen for SEC.result seconds; no buttons, nothing waits.
+  function phoneNote(pid, voice) {
+    try { api.ctx().ask('dialog', { title: mem().title, text: '', voice, buttons: [] }, { to: [pid], overlay: true, owner: 'ghost', seconds: SEC.result }); } catch {}
+  }
   const specOf = h => ({ title: h.dialog?.title || mem().title, text: h.dialog?.text || '', buttons: h.dialog?.buttons || ['OK'] });
 
   async function presence(h, p) {
@@ -166,7 +170,7 @@ export async function createGhost(api, opts = {}) {
       const name = nameOf(pid), spec = specOf(h), ex = { Name: name, operation: op };
       const text = fill(spec.text, ex), flow = words.flow || {};
       const tv = tvDialog({ ...spec, text, footer: fill(flow.open?.tv || 'Waiting for [Name].', ex), seconds: SEC.offer * scale });
-      const phone = phoneDialog({ ...spec, text, voice: flow.open?.phone }, { to: [pid], seconds: SEC.offer });
+      const phone = phoneDialog({ ...spec, text, voice: flow.open?.phone || 'it is asking you.', seconds: SEC.offer }, { to: [pid], seconds: SEC.offer });
       const alert = api.notify?.({ text: fill(flow.open?.conductor || 'ghost → [Name] · [operation]', ex).replace(/\s*·\s*\[exorcise\]\s*$/, ''), actions: ['exorcise'] }, { seconds: SEC.offer }) || new Promise(() => {});
       const out = await Promise.race([
         phone.result.then(got => (got && got[pid] != null ? { by: 'tap', button: +got[pid].button } : { by: 'timeout' })),
@@ -182,6 +186,10 @@ export async function createGhost(api, opts = {}) {
         line = fill(out.by === 'tap' ? flow.tap?.tv || '[Name] chose [button].' : flow.timeout?.tv || 'I choose [button].', { ...ex, button: label });
       }
       tv?.update?.({ footer: '' }); tv?.line?.(line);
+      // the chosen phone hears how it ended (STORY §4.5.2): its own line, or the same exorcise line
+      const phoneLine = out.by === 'tap' ? (flow.tap?.phone || 'done. it will remember that.')
+        : out.by === 'timeout' ? (flow.timeout?.phone || 'it chose for you.') : line;
+      phoneNote(pid, phoneLine);
       mem().results.push({ id: h.id, by: out.by, button: out.button ?? null, pid, at: now() }); save();
       log(h.id, out.by, out.button);
       if (out.by !== 'exorcise') {
@@ -277,7 +285,11 @@ export async function createGhost(api, opts = {}) {
     if (!s1) return;
     const tv = tvDialog({ title: s1.title, text: s1.text, buttons: s1.buttons, place: 'center' });
     const d1 = phoneDialog({ title: s1.title, text: s1.text, buttons: s1.buttons }, { seconds: 20 });
-    await Promise.race([d1.result, sleep(s2?.after ?? 4)]);
+    // step 2 comes 4 s later, or as soon as any phone taps (STORY §4.5.5)
+    let offTap = () => {};
+    const firstTap = new Promise(r => { offTap = tl.on('submit', p => { if (p.input === d1.iid) r(); }); });
+    await Promise.race([d1.result, firstTap, sleep(s2?.after ?? 4)]);
+    offTap();
     d1.close();
     if (!s2) { tv?.close?.(); return; }
     setTitle(words.titles?.named || s2.title || '2026');

@@ -17,9 +17,21 @@ const h = (html) => { const t = document.createElement('template'); t.innerHTML 
 
 // Built in (play.js owns them): a System dialog (the ghost on one phone) and a display-only card.
 const BUILTIN = {
-  dialog: { render(spec, send) {
-    const el = h(`<div class="dialog"><b>${esc(spec.title || 'System')}</b><p>${esc(spec.text)}</p><div class="buttons"></div></div>`);
-    (spec.buttons || ['OK']).forEach((b, i) => { const x = h(`<button>${esc(b)}</button>`); x.onclick = () => send({ button: i }); $('.buttons', el).append(x); });
+  // spec: {title, text, buttons, voice?, seconds?}. The voice line ("it is asking you.") sits above the window;
+  // an offer with a deadline gets a thin bar that empties until the input's `until` (STORY §4.5.2).
+  dialog: { render(spec, send, ctx = {}) {
+    const btns = spec.buttons || ['OK'];
+    const until = ctx.input?.until ?? null, left = until ? Math.max(0, until - Date.now()) : 0;
+    const el = h(`<div class="ghost-dlg">${spec.voice ? `<p class="dlg-voice">${esc(spec.voice)}</p>` : ''}`
+      + `<div class="dialog"><b>${esc(spec.title || 'System')}</b>${spec.text ? `<p>${esc(spec.text)}</p>` : ''}${btns.length ? '<div class="buttons"></div>' : ''}</div>`
+      + `${spec.seconds && left && btns.length ? '<div class="dlg-bar"><i></i></div>' : ''}</div>`);
+    btns.forEach((b, i) => { const x = h(`<button>${esc(b)}</button>`); x.onclick = () => send({ button: i }); $('.buttons', el).append(x); });
+    const bar = $('.dlg-bar i', el);
+    if (bar) {
+      const total = spec.seconds * 1000;
+      bar.style.transform = `scaleX(${Math.min(1, left / total)})`;
+      setTimeout(() => { bar.style.transition = `transform ${left}ms linear`; bar.style.transform = 'scaleX(0)'; }, 50);
+    }
     return el;
   } },
   show: { render(spec) { return h(`<div class="show"><h2>${esc(spec.title)}</h2><p>${esc(spec.text)}</p></div>`); } },

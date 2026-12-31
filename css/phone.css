@@ -252,3 +252,9 @@ button.never { background: transparent; border-style: dashed; font-family: var(-
 /* 00:00: the ghost's last dialog before the messages (H00a, js/midnight.js) — a fogged, frozen window */
 #midnight .midnight-hung { width: min(100%, 22rem); }
 #midnight .dialog[data-state="hung"] { filter: grayscale(.6) contrast(.9); opacity: .92; }
+/* the ghost's dialog on one phone: its phone line above, a thin 30 s bar below (STORY §4.5.2) */
+.ghost-dlg { width: min(100%, 22rem); display: flex; flex-direction: column; gap: .6rem; }
+.ghost-dlg .dialog { width: 100%; box-sizing: border-box; }
+.ghost-dlg .dlg-voice { margin: 0; text-align: center; font-style: italic; color: var(--bone); opacity: .85; }
+.ghost-dlg .dlg-bar { height: 4px; border-radius: 2px; background: rgba(239,228,207,.18); overflow: hidden; }
+.ghost-dlg .dlg-bar i { display: block; height: 100%; background: var(--bone); transform-origin: 0 50%; }

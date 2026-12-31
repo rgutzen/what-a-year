@@ -262,6 +262,17 @@ try {
     check(v.button === 1, 'dialog (built in): the overlay is styled and tappable', JSON.stringify(v));
     await close(iid);
   }
+  // An offer (review-3 minor): the phone line above the window and a 30 s bar that empties.
+  {
+    const iid = await open('dialog', { title: '2026', text: 'May I add one?', buttons: ['Add it', 'No'], voice: 'it is asking you.', seconds: 30 }, { overlay: true, seconds: 30 });
+    await until(() => pa.locator('#overlay .dlg-bar i').isVisible(), { label: 'offer bar' });
+    await sleep(600);
+    const o = await pa.evaluate(() => ({ voice: document.querySelector('#overlay .dlg-voice')?.textContent, w: document.querySelector('#overlay .dlg-bar i').getBoundingClientRect().width, full: document.querySelector('#overlay .dlg-bar').getBoundingClientRect().width }));
+    await shot('24b-offer');
+    check(o.voice === 'it is asking you.' && o.w > 0 && o.w < o.full, 'dialog (offer): "it is asking you." above it and an emptying 30 s bar', JSON.stringify(o));
+    await pa.locator('#overlay .dialog button').nth(1).click();
+    await got(iid); await close(iid);
+  }
   await until(() => pa.evaluate(() => !!document.querySelector('#main .waiting')), { label: 'waiting screen' });
   await shot('25-waiting');
 

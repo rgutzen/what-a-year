@@ -20,7 +20,7 @@ let pass = 0, fail = 0;
 const check = (ok, name, info = '') => { if (ok) pass++; else fail++; console.log(`${ok ? '✓' : '✗'} ${name}${info ? ' — ' + info : ''}`); };
 
 // ---------- a fake host ----------
-function fakeHost({ autopilot = () => null, conductor = () => null } = {}) {
+function fakeHost({ autopilot = () => null, conductor = () => null, scale = SCALE } = {}) {
   const state = { players: {}, inputs: {}, answers: {} };
   for (const [i, n] of ['Ada', 'Bo', 'Cy', 'Di', 'Ed'].entries()) state.players['p' + i] = { pid: 'p' + i, name: n };
   const tl = new Timeline(createData(content.segments, { forks: content.forks || [] }), { hookTimeoutMs: 5000 });
@@ -41,7 +41,7 @@ function fakeHost({ autopilot = () => null, conductor = () => null } = {}) {
     wait(iid, { need, seconds }) {
       return new Promise(resolve => {
         const w = { need, resolve }; waiters.set(iid, w);
-        setTimeout(() => { if (waiters.get(iid) === w) { waiters.delete(iid); resolve({ ...state.answers[iid] }); } }, seconds * 1000 * SCALE);
+        setTimeout(() => { if (waiters.get(iid) === w) { waiters.delete(iid); resolve({ ...state.answers[iid] }); } }, seconds * 1000 * scale);
         check2(iid);
       });
     },
@@ -72,7 +72,7 @@ function fakeHost({ autopilot = () => null, conductor = () => null } = {}) {
     timeline: tl, stage, content,
     players: () => Object.values(state.players),
     state: () => state, ctx, round: () => round,
-    notify(a) { alerts.push(a); const r = conductor(a); return r ? sleep(r[1] ?? 30).then(() => r[0]) : sleep(30000 * SCALE).then(() => null); },
+    notify(a) { alerts.push(a); const r = conductor(a); return r ? sleep(r[1] ?? 30).then(() => r[0]) : sleep(30000 * scale).then(() => null); },
     cancelAlert() {},
     async vote() { throw new Error('the fork votes through ctx.ask, so an exorcise can close it'); },
     pickPlayer() { const all = Object.keys(state.players); const pool = all.filter(p => !chosen.includes(p)); const pid = (pool.length ? pool : all)[0]; chosen.push(pid); return pid; },
@@ -166,6 +166,9 @@ async function playItems(tl, ids, gap = 700) { for (const it of ids) { const run
   await adv(H);                                          // exit → H8c, onTimeout = [Leave it long]
   const r = g.results().find(x => x.id === 'H8c');
   check(r?.by === 'timeout' && r.button === 1, 'timeout: H8c chose its onTimeout button', JSON.stringify(r));
+  const offerDlg = H.phoneDialogs.find(i => i.to?.[0] === r?.pid && (i.spec.buttons || []).length);
+  check(offerDlg?.spec.voice === content.ghost.flow.open.phone && offerDlg.spec.seconds === 30, 'timeout: the phone dialog carries "it is asking you." and its 30 s (for the bar)', JSON.stringify(offerDlg?.spec.voice));
+  check(H.phoneDialogs.some(i => i.to?.[0] === r?.pid && !(i.spec.buttons || []).length && i.spec.voice === content.ghost.flow.timeout.phone), 'timeout: the chosen phone then reads "it chose for you."');
   check(H.tl.data.dropped.length === 0, 'timeout: [Leave it long] drops nothing');
   g.stop();
 }
@@ -179,6 +182,7 @@ async function playItems(tl, ids, gap = 700) { for (const it of ids) { const run
   const ids = q.pool.map(i => i.id).filter(x => x !== 'C2').slice(0, 2);
   await playItems(H.tl, ['C2', ...ids]);                 // reveal 3 → H9f offers to replay C2
   check(g.results().some(x => x.id === 'H9f' && x.by === 'tap'), 'rewind: H9f was offered and tapped');
+  check(H.phoneDialogs.some(i => !(i.spec.buttons || []).length && i.spec.voice === content.ghost.flow.tap.phone), 'tap: the chosen phone reads "done. it will remember that."');
   check(H.tl.queue().forced.includes('C2'), 'rewind: C2 is forced next in Consensus');
   const run = H.tl.beginItem('C2');
   check(/C2#2$/.test(run), 'rewind: the replay has its own run key (its awards are checked in evening.mjs)', run);
@@ -195,7 +199,10 @@ async function playItems(tl, ids, gap = 700) { for (const it of ids) { const run
   check(r?.by === 'exorcise', 'veto: the exorcise wins the race');
   check(H.tl.data.dropped.length === 0 && H.tl.data.order.includes('year'), 'veto: no segment dropped');
   check(H.dialogs.some(d => d.lines.some(l => /^Exorcised/.test(l))), 'veto: the TV shows an exorcise line');
-  check(H.phoneDialogs.filter(i => i.to).every(i => !i.open), 'veto: the phone dialog is closed');
+  const isNote = i => (i.spec.buttons || []).length === 0;
+  check(H.phoneDialogs.filter(i => i.to && !isNote(i)).every(i => !i.open), 'veto: the phone dialog is closed');
+  const exLine = H.dialogs.flatMap(d => d.lines).find(l => /^Exorcised/.test(l));
+  check(H.phoneDialogs.some(i => isNote(i) && i.to?.[0] === r.pid && i.spec.voice === exLine), 'veto: the chosen phone shows the same exorcise line', exLine);
   g.stop();
 }
 
@@ -270,6 +277,18 @@ async function playItems(tl, ids, gap = 700) { for (const it of ids) { const run
   check(g.title() === '2026 (not responding)' && !!hungDlg, 'midnight: 2026 stops responding at 00:00');
   check(hungDlg?.spec.text === content.ghost.midnight.tv.then && hungDlg.closed, 'midnight: the TV dialog becomes "2026 has closed." and closes (review-3 #6)', JSON.stringify(hungDlg?.spec.text));
   check(!H.phoneDialogs.some(i => !i.to && /Let it go/.test((i.spec.buttons || []).join())), 'midnight: the phones\' [Let it go] is js/midnight.js\'s, not a ghost overlay (review-3 #5)');
+  g.stop();
+}
+
+// ---------- 8 · the reveal's second step comes on the first phone's tap, not after all of them ----------
+{
+  const S = 0.1;   // a coarser scale: step 2 is due after 4 s × 0.1 = 400 ms unless a phone taps
+  const H = fakeHost({ scale: S, autopilot: inp => (inp.kind === 'dialog' && !inp.to && /introduce/.test(inp.spec.text) ? [['p3', { button: 0 }, 20]] : null) });
+  const g = await createGhost(H.api, { scale: S, midnightAt: Infinity });
+  await goTo(H.tl, 'ghosts', H.api.stage);
+  await sleep(2 * 1000 * S + 250);   // H7a's 2 s delay, then the first tap at 20 ms
+  const steps = H.phoneDialogs.filter(i => !i.to);
+  check(steps.length >= 2 && /ghost of 2026/.test(steps[1].spec.text) && H.api.stage.dialogTitle === '2026', 'reveal: one phone\'s tap brings step 2 at once (4 s would be 400 ms here)', `${steps.length} all-phone dialogs`);
   g.stop();
 }
 
