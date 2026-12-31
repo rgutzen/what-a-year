@@ -16,6 +16,17 @@ const h = (html) => { const t = document.createElement('template'); t.innerHTML 
 // ---------- built-in and stub components ----------
 
 // Built in (play.js owns them): a System dialog (the ghost on one phone) and a display-only card.
+// The dialog's look (6a, a Windows 95 window): its state from the title, as on the TV (stage/dialog.js
+// stateOf), and its icon by the same keywords (stage/dialog.js iconOf), so TV and phone agree.
+const dlgState = sp => sp.state || (/not responding/i.test(sp.title || '') ? 'hung' : /^\s*system\s*$/i.test(sp.title || 'System') ? 'system' : 'ghost');
+function dlgIcon({ title = '', text = '' }) {
+  const t = `${title} ${text}`;
+  if (/not found|error|fail|cannot|can't|denied|illegal|corrupt|crash|lost|stopped|not responding|exorcis/i.test(t)) return 'error';
+  if (/warning|sure|undo|delete|restart|again|overwrite|really|\?/i.test(t)) return 'warn';
+  if (/updated|noted|saved|done|complete|introduce|hello|remember/i.test(t)) return 'info';
+  const k = [...String(text)].reduce((a, c) => Math.imul(a ^ c.charCodeAt(0), 16777619) >>> 0, 2166136261);
+  return ['info', 'warn', 'error'][k % 3];
+}
 const BUILTIN = {
   // spec: {title, text, buttons, voice?, seconds?}. The voice line ("it is asking you.") sits above the window;
   // an offer with a deadline gets a thin bar that empties until the input's `until` (STORY §4.5.2).
@@ -23,7 +34,7 @@ const BUILTIN = {
     const btns = spec.buttons || ['OK'];
     const until = ctx.input?.until ?? null, left = until ? Math.max(0, until - Date.now()) : 0;
     const el = h(`<div class="ghost-dlg">${spec.voice ? `<p class="dlg-voice">${esc(spec.voice)}</p>` : ''}`
-      + `<div class="dialog"><b>${esc(spec.title || 'System')}</b>${spec.text ? `<p>${esc(spec.text)}</p>` : ''}${btns.length ? '<div class="buttons"></div>' : ''}</div>`
+      + `<div class="dialog" data-state="${dlgState(spec)}" data-icon="${esc(spec.icon || dlgIcon(spec))}"><b>${esc(spec.title || 'System')}</b>${spec.text ? `<p>${esc(spec.text)}</p>` : ''}${btns.length ? '<div class="buttons"></div>' : ''}</div>`
       + `${spec.seconds && left && btns.length ? '<div class="dlg-bar"><i></i></div>' : ''}</div>`);
     btns.forEach((b, i) => { const x = h(`<button>${esc(b)}</button>`); x.onclick = () => send({ button: i }); $('.buttons', el).append(x); });
     const bar = $('.dlg-bar i', el);

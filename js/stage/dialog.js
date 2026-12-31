@@ -24,6 +24,16 @@ import { esc } from './sigil.js';
 
 const tx = s => esc(s).replace(/\n/g, '<br>');
 export const stateOf = (title, state) => state || (/not responding/i.test(title || '') ? 'hung' : /^\s*system\s*$/i.test(title || '') ? 'system' : 'ghost');
+// The icon left of the text (6a, Windows 95 look): 'error' (red disc, white X), 'warn' (yellow triangle)
+// or 'info' (blue i). Keywords first, then a hash of the text, so the same dialog always gets the same icon.
+export function iconOf(title = '', text = '') {
+  const t = `${title} ${text}`;
+  if (/not found|error|fail|cannot|can't|denied|illegal|corrupt|crash|lost|stopped|not responding|exorcis/i.test(t)) return 'error';
+  if (/warning|sure|undo|delete|restart|again|overwrite|really|\?/i.test(t)) return 'warn';
+  if (/updated|noted|saved|done|complete|introduce|hello|remember/i.test(t)) return 'info';
+  const k = [...String(text)].reduce((a, c) => Math.imul(a ^ c.charCodeAt(0), 16777619) >>> 0, 2166136261);
+  return ['info', 'warn', 'error'][k % 3];
+}
 const LAND = 'cubic-bezier(0.05, 0.7, 0.1, 1)', EXIT = 'cubic-bezier(0.3, 0, 1, 1)';
 
 export function createDialogs(layer, { getW = () => 0, defaultTitle = () => 'System', reduced = false, seq = () => 0, avoid = () => [] } = {}) {
@@ -158,8 +168,9 @@ export function createDialogs(layer, { getW = () => 0, defaultTitle = () => 'Sys
     function draw(titleChanged) {
       el.dataset.state = stateOf(cur.title, cur.state);
       const prevLines = el.querySelectorAll('.lines .extra');
+      el.dataset.icon = cur.icon || spec.icon || iconOf(cur.title, cur.text);
       el.innerHTML = `<div class="bar"><span>${esc(cur.title)}</span><i aria-hidden="true"></i></div>`
-        + `<div class="lines">${cur.text ? `<div class="txt">${tx(cur.text)}</div>` : ''}</div>`
+        + `<div class="lines"><i class="ico" aria-hidden="true"></i>${cur.text ? `<div class="txt">${tx(cur.text)}</div>` : ''}</div>`
         + `<div class="row">${(cur.buttons || []).map((b, i) => `<button type="button" data-i="${i}" tabindex="-1">${esc(b)}</button>`).join('')}</div>`
         + (cur.footer ? `<div class="foot">${tx(cur.footer)}</div>` : '');
       prevLines.forEach(p => el.querySelector('.lines').append(p));
@@ -169,7 +180,11 @@ export function createDialogs(layer, { getW = () => 0, defaultTitle = () => 'Sys
     draw(false);
     el.style.visibility = 'hidden'; layer.append(el);   // measured in the layer, then placed
     place(el, spec, h); el.style.visibility = '';
-    if (!reduced) el.animate([{ opacity: 0, transform: `rotate(${tilt}deg) translateY(-12px) scale(.96)` }, { opacity: 1, transform: `rotate(${tilt}deg)` }], { duration: 600, easing: LAND });
+    // Appearing (6a): a short pop, then a tiny shake, like an error that wants attention. No flash.
+    if (!reduced) { const R = `rotate(${tilt}deg)`; el.animate([
+      { opacity: 0, transform: `${R} scale(.88)` }, { opacity: 1, transform: `${R} scale(1.03)`, offset: .3 }, { transform: `${R} scale(1)`, offset: .42 },
+      { transform: `${R} translateX(-5px)`, offset: .56 }, { transform: `${R} translateX(5px)`, offset: .7 }, { transform: `${R} translateX(-3px)`, offset: .84 }, { transform: R }],
+      { duration: 620, easing: 'ease-out' }); }
     if (spec.seconds) h.countdown(spec.seconds);
     if (spec.autoClose) h._auto = setTimeout(() => h.close(null), spec.autoClose);
     h.closeOnShow = !!spec.closeOnShow; h.seq = seq();

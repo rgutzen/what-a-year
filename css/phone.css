@@ -210,14 +210,38 @@ button.never { background: transparent; border-style: dashed; font-family: var(-
 
 .waiting { margin: auto 0; padding: 0 .4rem; text-align: center; font: italic 22px/1.45 var(--display); color: var(--voice); opacity: 1; text-wrap: balance; }
 #overlay { background: rgba(7,4,13,.72); -webkit-backdrop-filter: blur(3px); backdrop-filter: blur(3px); padding: 1.2rem; }
-/* The ghost on one phone: a fake OS dialog, deliberately in the real system font (DESIGN §4.7). */
-.dialog { width: min(100%, 22rem); background: var(--bone); color: var(--soot); border-radius: 14px; padding: 1.1rem 1.1rem 1rem;
-  font: 16px/1.4 var(--ui); box-shadow: 0 18px 50px rgba(0,0,0,.6); transform: rotate(-1.5deg); animation: pop 600ms var(--land) both; }
-.dialog b { display: block; margin-bottom: .45rem; font-size: 15px; letter-spacing: .02em; opacity: .75; }
-.dialog p { margin: 0 0 .9rem; font-size: 18px; }
-.dialog .buttons { display: flex; flex-wrap: wrap; gap: .5rem; justify-content: flex-end; }
-.dialog .buttons button { flex: 1 1 auto; width: auto; min-height: 50px; border-radius: 10px; border: 0; background: var(--soot); color: var(--bone); font-size: 16px; }
+/* The ghost on one phone: a Windows 95 window (6a), deliberately in the old system sans (DESIGN §4.7).
+   Grey face, bevels, navy title bar with a bevelled [×], an icon left of the text, bevelled buttons
+   (the first with a dotted focus rectangle). States: System navy; the ghost's name red earth;
+   "(not responding)" the inactive grey bar, whitened. Also wears js/midnight.js's hung dialog. */
+.dialog { --w95-face: #c0c0c0; --w95-bar: #000080; position: relative;
+  width: min(100%, 22rem); background: var(--w95-face); color: #000; border-radius: 0; padding: 3px;
+  font: 17px/1.35 Tahoma, Verdana, "MS Sans Serif", "Liberation Sans", Arial, sans-serif; transform: rotate(-1.5deg);
+  box-shadow: inset -1.5px -1.5px #0a0a0a, inset 1.5px 1.5px #dfdfdf, inset -3px -3px #808080, inset 3px 3px #fff, 5px 6px 0 rgba(0,0,0,.4);
+  animation: w95-pop 600ms ease-out both; }
+.dialog > b { display: flex; align-items: center; justify-content: space-between; gap: 8px; margin: 0; padding: 3px 3px 3px 8px;
+  background: var(--w95-bar); color: #fff; font-weight: 700; font-size: 16px; letter-spacing: .01em; opacity: 1; }
+.dialog > b::after { content: '×'; flex: 0 0 auto; width: 22px; height: 20px; display: grid; place-items: center; background: var(--w95-face); color: #000;
+  font: 700 18px/1 Tahoma, Verdana, Arial, sans-serif; box-shadow: inset -1.5px -1.5px #0a0a0a, inset 1.5px 1.5px #fff, inset -2.5px -2.5px #808080; }
+.dialog > p { position: relative; margin: 0; padding: 16px 14px 6px 66px; min-height: 66px; font-size: 18px; }
+.dialog > p::before { content: ''; position: absolute; left: 14px; top: 14px; width: 40px; height: 40px; background: center / contain no-repeat; }
+.dialog[data-icon="error"] > p::before { background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Ccircle cx='17' cy='17' r='14' fill='%23000' opacity='.35'/%3E%3Ccircle cx='15' cy='15' r='14' fill='%23e00000' stroke='%23800000' stroke-width='1.5'/%3E%3Cpath d='M10 10l10 10M20 10L10 20' stroke='%23fff' stroke-width='3.4' stroke-linecap='square'/%3E%3C/svg%3E"); }
+.dialog[data-icon="warn"] > p::before, .dialog:not([data-icon]) > p::before { background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Cpath d='M17 4L31 30H3z' fill='%23000' opacity='.35'/%3E%3Cpath d='M15 2L29 28H1z' fill='%23ffff00' stroke='%23000' stroke-width='1.5' stroke-linejoin='round'/%3E%3Crect x='13.4' y='10' width='3.2' height='10' fill='%23000'/%3E%3Crect x='13.4' y='22' width='3.2' height='3.2' fill='%23000'/%3E%3C/svg%3E"); }
+.dialog[data-icon="info"] > p::before { background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Ccircle cx='17' cy='17' r='14' fill='%23000' opacity='.35'/%3E%3Ccircle cx='15' cy='15' r='14' fill='%23fff' stroke='%23000080' stroke-width='1.5'/%3E%3Ccircle cx='15' cy='8.5' r='2.4' fill='%230000c0'/%3E%3Cpath d='M11.5 13h5v9h2.5v2.5h-8V22h2.5v-6.5h-2z' fill='%230000c0'/%3E%3C/svg%3E"); }
+.dialog .buttons { display: flex; flex-wrap: wrap; gap: .6rem; justify-content: center; padding: 12px 12px 12px; }
+.dialog .buttons button { flex: 1 1 auto; width: auto; min-height: 48px; border-radius: 0; border: 0; background: var(--w95-face); color: #000;
+  font: 17px Tahoma, Verdana, "MS Sans Serif", "Liberation Sans", Arial, sans-serif;
+  box-shadow: inset -1.5px -1.5px #0a0a0a, inset 1.5px 1.5px #fff, inset -3px -3px #808080, inset 3px 3px #dfdfdf; }
+.dialog .buttons button:first-child { outline: 1px dotted #000; outline-offset: -7px; box-shadow: 0 0 0 1.5px #000, inset -1.5px -1.5px #0a0a0a, inset 1.5px 1.5px #fff, inset -3px -3px #808080, inset 3px 3px #dfdfdf; }
+.dialog .buttons button:active { transform: none; box-shadow: inset 1.5px 1.5px #0a0a0a, inset -1.5px -1.5px #fff, inset 3px 3px #808080; }
+.dialog[data-state="ghost"] { --w95-bar: #7e2419; }
+.dialog[data-state="hung"] { --w95-bar: #808080; cursor: progress; }
+.dialog[data-state="hung"] > b { color: #c0c0c0; }
+.dialog[data-state="hung"]::after { content: ''; position: absolute; inset: 30px 3px 3px; background: rgba(255,255,255,.5); pointer-events: none; }
+@keyframes w95-pop { 0% { opacity: 0; transform: rotate(-1.5deg) scale(.88); } 30% { opacity: 1; transform: rotate(-1.5deg) scale(1.03); } 42% { transform: rotate(-1.5deg) scale(1); }
+  56% { transform: rotate(-1.5deg) translateX(-4px); } 70% { transform: rotate(-1.5deg) translateX(4px); } 84% { transform: rotate(-1.5deg) translateX(-2px); } 100% { transform: rotate(-1.5deg); } }
 @keyframes pop { from { opacity: 0; transform: rotate(-1.5deg) translateY(-14px) scale(.96); } }
+@media (prefers-reduced-motion: reduce) { .dialog { animation: none; } }
 .show { margin: auto 0; text-align: center; }
 .show h2 { font: 600 28px/1.2 var(--display); color: var(--ochre); margin: 0 0 .8rem; }
 .show p { font: italic 20px/1.5 var(--display); margin: 0; }

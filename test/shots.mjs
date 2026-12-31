@@ -13,7 +13,7 @@
 import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
-import { startServer, startLocalBroker, launch, until, checker, newSink, watch, sleep } from './lib.mjs';
+import { startServer, startLocalBroker, launch, until, checker, newSink, watch, sleep, openPhone } from './lib.mjs';
 
 const { check, summary } = checker();
 const OUT = process.argv.find(a => a.startsWith('--out='))?.slice(6) || path.join(os.tmpdir(), 'way-shots');
@@ -52,7 +52,7 @@ try {
     window.SHOW = async (...a) => { window.WAY.stage.show(...a); await window.WAY.stage.settled(); };   // show, then wait for the animation
     P.slides = [
       ['threshold', { title: 'WHAT A YEAR', prompt: 'Join on your phone.', url: location.origin + '/what-a-year/', players: players.slice(0, 9), counter: 'slide 0 of 15 · not started · also over' }, 'wheel', .05],
-      ['the-end', { seg: 'end', label: 'THE END', title: 'FINAL RESULTS', players, date: '31 December 2027', counter: 'slide 1 of 15 · also slide 15 of 15' }, 'wheel', .15],
+      ['the-end', { seg: 'end', label: 'THE END', title: 'FINAL RESULTS', players, date: '31 December 2026', counter: 'slide 1 of 15 · also slide 15 of 15' }, 'wheel', .15],
       ['round-card', { seg: 'prophecy', label: 'ROUND 9', title: 'THE PROPHECY', prompt: 'Who will win tonight?', upcoming: ['9', '8', '7'], prophecy: { pid: 'p9', name: 'Noor' }, counter: 'round 9 of 9 · counting down, as one does' }, 'wheel', .2],
       ['question', { seg: 'year', label: 'ROUND 7', title: 'WHAT YEAR WAS THIS?', category: 'past', prompt: 'Thursday the 4th of October was followed directly by Friday the 15th of October. The Pope deleted ten days from the calendar. What year?', input: 'x', count: 11, total: 15, until: Date.now() + 14000, answered: pick(11), counter: 'written in 2026 about a year you are about to guess, for people in 2027' }, 'wheel', .3],
       ['spiral', { seg: 'year', label: 'ROUND 7', title: 'WHAT YEAR WAS THIS?', prompt: '…', answer: 1582, answerLabel: '1582', guesses: [1500, 1610, 1582, 1700, 1450, 1066, 1620, 1580, 1789, 1600, 1550].map((v, i) => ({ pid: 'p' + i, value: v })), closest: [{ pid: 'p2', name: 'Leni', value: 1582, days: 60, rank: 1 }, { pid: 'p7', name: 'Robin', value: 1580, days: 14, rank: 2 }, { pid: 'p9', name: 'Noor', value: 1600, days: 7, rank: 3 }], line: 'For ten days nobody was born, nobody died, and nothing happened. Very restful.', counter: 'written in 2026 about 1582, for people in 2027' }, 'wheel', .35],
@@ -65,8 +65,8 @@ try {
       ['seal', { seg: 'sealed', label: 'ROUND −1', title: 'SEALED', count: 13, players: players.slice(0, 13), counter: 'scored on 31 December 2027 · please wait 365 days' }, 'wheel', .6],
       ['echo', { seg: 'minute-again', label: 'ROUND 6, AGAIN', title: 'A MINUTE, LATER', nested: 'minute', rows: [{ label: '20:11', values: [41, 48, 52, 55, 58, 60, 63, 66, 71, 79, 90].map((s, i) => ({ pid: 'p' + i, ms: s * 1000 })), median: 60000 }, { label: 'now', values: [44, 50, 54, 57, 59, 61, 61, 64, 68, 72, 77].map((s, i) => ({ pid: 'p' + i, ms: s * 1000 })), median: 61000 }], steadiest: { pid: 'p6', name: 'Yuki' }, counter: 'same minute as before · different length' }, 'droste', .7],
       ['midnight', { seg: 'midnight', label: 'ROUND 0', title: 'MIDNIGHT', year: '2027', truths: ['a year is a spiral', 'a minute lasts 61 seconds', 'humans will be born on Mars in 2051'], messages: [{ text: 'see you on the other side', sigil: players[2].sigil }, { text: 'call your mother', sigil: players[5].sigil }, { text: 'it was a good one', sigil: null }], counter: 'opens at 00:00 · it is later than it looks' }, 'wheel', .25],
-      ['beginning', { seg: 'beginning', label: 'THE BEGINNING', title: 'THE BEGINNING', step: 2, rows: players.map((p, i) => ({ pid: p.pid, name: p.name, days: [61, 95, 120, 140, 150, 162, 170, 181, 196, 205, 214, 228, 240, 256, 12][i], date: ['1 March', '5 April', '30 April', '20 May', '30 May', '11 June', '19 June', '30 June', '15 July', '24 July', '2 August', '16 August', '28 August', '14 September', '13 January'][i] + ' 2027' })), prophecy: { pid: 'p9', name: 'Noor' }, winner: { pid: 'p13', name: 'Luca' }, counter: 'slide 15 of 15 · also slide 1 of 15' }, 'wheel', 1],
-      ['scoreboard', { seg: 'year', label: 'ROUND 7', title: 'WHAT YEAR WAS THIS?', players: players.map((p, i) => { const dd = [181, 90, 61, 61, 12, 0, 0, 0, 140, 33, 270, 300, 5, 214, 63][i]; return { ...p, days: dd, date: new Date(Date.UTC(2027, 0, 1 + dd)).toLocaleDateString('en-GB', { day: 'numeric', month: 'long', year: 'numeric', timeZone: 'UTC' }) }; }), moved: { p0: 60, p1: 30, p8: 14, p13: 60 }, counter: 'the year so far · also the year so far next year' }, 'wheel', .3],
+      ['beginning', { seg: 'beginning', label: 'THE BEGINNING', title: 'THE BEGINNING', step: 2, rows: players.map((p, i) => ({ pid: p.pid, name: p.name, days: [61, 95, 120, 140, 150, 162, 170, 181, 196, 205, 214, 228, 240, 256, 12][i], date: ['1 March', '5 April', '30 April', '20 May', '30 May', '11 June', '19 June', '30 June', '15 July', '24 July', '2 August', '16 August', '28 August', '14 September', '13 January'][i] + ' 2026' })), prophecy: { pid: 'p9', name: 'Noor' }, winner: { pid: 'p13', name: 'Luca' }, counter: 'slide 15 of 15 · also slide 1 of 15' }, 'wheel', 1],
+      ['scoreboard', { seg: 'year', label: 'ROUND 7', title: 'WHAT YEAR WAS THIS?', players: players.map((p, i) => { const dd = [181, 90, 61, 61, 12, 0, 0, 0, 140, 33, 270, 300, 5, 214, 63][i]; return { ...p, days: dd, date: new Date(Date.UTC(2026, 0, 1 + dd)).toLocaleDateString('en-GB', { day: 'numeric', month: 'long', year: 'numeric', timeZone: 'UTC' }) }; }), moved: { p0: 60, p1: 30, p8: 14, p13: 60 }, counter: 'the year so far · also the year so far next year' }, 'wheel', .3],
     ];
   });
 
@@ -267,7 +267,7 @@ try {
     return {
       months: [...document.querySelectorAll('.now .year-ring .month')].map(t => t.textContent), ticks: document.querySelectorAll('.now .year-ring line').length,
       n: sgs.length, captions: sgs.filter(e => e.querySelector('small b')?.textContent).length,
-      dates: (() => { const shown = new Set(sgs.map(e => e.querySelector('small em')?.firstChild?.textContent).filter(Boolean)); return [...new Set([...document.querySelectorAll('.now .arch-scoreboard .sg')].map(e => e.dataset.pid))].every(pid => { const p = window.WAY_FIX.slides.find(x => x[0] === 'scoreboard')[1].players.find(x => x.pid === pid); return shown.has(p.date.replace(/ 2027$/, '')); }); })(),
+      dates: (() => { const shown = new Set(sgs.map(e => e.querySelector('small em')?.firstChild?.textContent).filter(Boolean)); return [...new Set([...document.querySelectorAll('.now .arch-scoreboard .sg')].map(e => e.dataset.pid))].every(pid => { const p = window.WAY_FIX.slides.find(x => x[0] === 'scoreboard')[1].players.find(x => x.pid === pid); return shown.has(p.date.replace(/ 2026$/, '')); }); })(),
       moved: sgs.filter(e => e.classList.contains('moved')).map(e => e.dataset.pid).sort().join(), tags: document.querySelectorAll('.now .sg.moved small .plus').length, trails: document.querySelectorAll('.now .ring-trails path').length,
       rule: q('.now .score-rule')?.textContent || '', jul: at('p0'), apr: at('p1'), jan: at('p5'), date0: q('.now .sg[data-pid="p0"] small em')?.firstChild?.textContent,
       inside: all.every(([x, y]) => x > 20 && x < 1260 && y > 40 && y < 690), moons: getComputedStyle(q('.wheelbox .moons')).opacity,
@@ -284,7 +284,7 @@ try {
   await page.screenshot({ path: path.join(OUT, 'v2-scoreboard.png') });
   // many players on the first day: the first scoreboard of an evening of 20
   await page.evaluate(async () => {
-    const F = window.WAY_FIX, more = Array.from({ length: 20 }, (_, i) => ({ ...F.players[i % 15], pid: 'q' + i, name: F.players[i % 15].name + (i >= 15 ? '2' : ''), days: i < 12 ? 0 : 14, date: i < 12 ? '1 January 2027' : '15 January 2027' }));
+    const F = window.WAY_FIX, more = Array.from({ length: 20 }, (_, i) => ({ ...F.players[i % 15], pid: 'q' + i, name: F.players[i % 15].name + (i >= 15 ? '2' : ''), days: i < 12 ? 0 : 14, date: i < 12 ? '1 January 2026' : '15 January 2026' }));
     window.WAY.stage.players(more);
     await SHOW('scoreboard', { seg: 'prophecy', label: 'ROUND 9', title: 'THE PROPHECY', players: more, moved: Object.fromEntries(more.slice(12).map(p => [p.pid, 14])) }, 'wheel', .2, 'none');
   });
@@ -374,14 +374,18 @@ try {
   // the same seed gives the same place; a new slide with text under a dialog moves it
   const dm = await page.evaluate(async () => {
     const S = window.WAY.stage, F = window.WAY_FIX, hs = window.__ghostDlgs, hit = (a, b) => a.x < b.x + b.w && b.x < a.x + a.w && a.y < b.y + b.h && b.y < a.y + a.h;
+    // 5d caps the open TV-only ghost dialogs at two; the taller Win95 windows (6a) need that room on a round card
+    hs[2].close(); await new Promise(z => setTimeout(z, 400));
     await SHOW(...F.slides[2], 'none'); await new Promise(z => setTimeout(z, 1200));   // a round card: its title in the middle
     const clear = !S.debug().avoid.filter(t => !t.soft).some(t => hs.some(h => !h.closed && hit(h._box, t)));
-    const apart = hs.every((a, i) => hs.every((b, j) => j <= i || !hit(a._box, b._box)));
+    const op = hs.filter(h => !h.closed);
+    const apart = op.every((a, i) => op.every((b, j) => j <= i || !hit(a._box, b._box)));
+    const why = JSON.stringify({ boxes: hs.map(h => h._box), hard: S.debug().avoid.filter(t => !t.soft) });
     // a crowded slide (three museum labels across the middle): the text stays uncovered; windows may overlap, title bars visible
     await SHOW(...F.slides[9], 'none'); await new Promise(z => setTimeout(z, 1200));
     const crowdClear = !S.debug().avoid.filter(t => !t.soft).some(t => hs.some(h => !h.closed && hit(h._box, t)));
-    const bars = hs.every((a, i) => hs.every((b, j) => j <= i || !hit(a._box, b._box) || Math.abs(a._box.y - b._box.y) >= 44));
-    return { clear, apart, crowdClear, bars };
+    const bars = op.every((a, i) => op.every((b, j) => j <= i || !hit(a._box, b._box) || Math.abs(a._box.y - b._box.y) >= 44));
+    return { clear, apart, crowdClear, bars, why };
   });
   await sleep(600);
   await page.screenshot({ path: path.join(OUT, 'v2-dialogs-after-crowded.png') });
@@ -390,7 +394,7 @@ try {
     const c = S.dialog({ text: 'center piece', buttons: ['Yes'], place: 'center' }); const ok = c.where.slot === 'center' && c.el.style.left === '50%';
     c.close(); return ok;
   });
-  check(dm.clear && dm.apart, 'dialog: after the next slide the open dialogs move off its text and still avoid each other');
+  check(dm.clear && dm.apart, 'dialog: after the next slide the two open dialogs (the 5d cap) move off its text and still avoid each other', dm.clear && dm.apart ? '' : `clear ${dm.clear} apart ${dm.apart} ${dm.why}`);
   check(dm.crowdClear && dm.bars, 'dialog: on a crowded slide the text stays uncovered; overlapping windows keep their title bars visible');
   check(dm.centred, "dialog: place 'center' stays centred (set pieces)");
   // three single ghost placements, one screenshot each
@@ -405,6 +409,66 @@ try {
     await page.screenshot({ path: path.join(OUT, `v2-dialog-ghost-${k}.png`) });
   }
   await page.evaluate(() => window.WAY.stage.closeDialogs());
+
+  // ---------- 7 · 6a: Windows 95 dialogs (TV and phone), every answer on the spiral ----------
+  const W95 = [['System', 'File not found: 2026.', ['OK', 'Retry'], 'system', 'rgb(0, 0, 128)', 'error'],
+    ['ghost of 2026', 'That one was too easy. Shall we do it again?', ['Again', 'Let it go'], 'ghost', 'rgb(126, 36, 25)', 'warn'],
+    ['ghost of 2026 (not responding)', '2026 has stopped responding.', ['Wait', 'Let it go'], 'hung', 'rgb(128, 128, 128)', 'error']];
+  const tv95 = await page.evaluate(async W => {
+    const S = window.WAY.stage; S.closeDialogs(); await new Promise(z => setTimeout(z, 400));
+    await SHOW('round-card', { seg: 'ghosts', label: 'ROUND 4', title: 'THE GHOST OF 2026' }, 'wheel', .5, 'none');
+    const places = [{ top: 70, left: 50 }, { top: 330, left: 70 }, { top: 120, right: 50 }];
+    return W.map(([title, text, buttons], i) => {
+      const h = S.dialog({ title, text, buttons, place: places[i], seconds: i === 1 ? 30 : 0 }), el = h.el, cs = (x, p) => getComputedStyle(x, p);
+      const b0 = el.querySelector('.row button'), ico = el.querySelector('.lines .ico');
+      return { state: el.dataset.state, icon: el.dataset.icon, face: cs(el).backgroundColor, bar: cs(el.querySelector('.bar')).backgroundColor, titleColor: cs(el.querySelector('.bar')).color,
+        bevel: /inset/.test(cs(el).boxShadow), close: cs(el.querySelector('.bar i'), '::before').content, icoImg: /svg/.test(cs(ico).backgroundImage), icoW: ico.getBoundingClientRect().width,
+        dotted: cs(b0).outlineStyle, font: cs(el).fontFamily, size: parseFloat(cs(el.querySelector('.txt')).fontSize), title: el.querySelector('.bar span').textContent };
+    });
+  }, W95);
+  await sleep(900);
+  await page.screenshot({ path: path.join(OUT, 'v2-w95-tv.png') });
+  check(tv95.every((r, i) => r.state === W95[i][3] && r.bar === W95[i][4] && r.title === W95[i][0]), 'Win95 TV: title bars navy (System), red earth (ghost), inactive grey (not responding)', tv95.map(r => `${r.state} ${r.bar}`).join(' · '));
+  check(tv95.every(r => r.face === 'rgb(192, 192, 192)' && r.bevel && r.close.includes('×') && r.dotted === 'dotted'), 'Win95 TV: grey #c0c0c0 face, bevels, a [×] box, the first button with a dotted focus rectangle', JSON.stringify(tv95.map(r => [r.face, r.bevel, r.close, r.dotted])));
+  check(tv95.every((r, i) => r.icoImg && r.icoW > 30 && r.icon === W95[i][5]) && /Tahoma/.test(tv95[0].font) && tv95[0].size >= 20, 'Win95 TV: an icon left of the text (by keyword), Tahoma-first sans at sofa size', tv95.map(r => r.icon).join(', ') + ` · ${tv95[0].size} px`);
+  await page.evaluate(() => window.WAY.stage.closeDialogs());
+
+  // the same three on a phone: the built-in dialog of play.js, as an overlay
+  const phone = await openPhone(browser, await page.evaluate(() => window.WAY.playerUrl()), { name: 'phone', sink });
+  await phone.page.evaluate(() => window.WAY.join('Mara'));
+  await until(() => phone.page.evaluate(() => window.WAY.joined()), { label: 'phone joined' });
+  const pid = await phone.page.evaluate(() => window.WAY.pid);
+  for (let i = 0; i < W95.length; i++) {
+    const [title, text, buttons, state, bar] = W95[i];
+    const iid = await page.evaluate(([title, text, buttons, pid]) => window.WAY.api.ctx().ask('dialog', { title, text, buttons }, { to: [pid], overlay: true, owner: 'test' }), [title, text, buttons, pid]);
+    await until(() => phone.page.locator('#overlay .dialog').isVisible(), { label: 'phone dialog ' + state });
+    await sleep(900);
+    const r = await phone.page.evaluate(() => { const d = document.querySelector('#overlay .dialog'), cs = (x, p) => getComputedStyle(x, p); return { state: d.dataset.state, face: cs(d).backgroundColor, bar: cs(d.querySelector(':scope > b')).backgroundColor,
+      x: cs(d.querySelector(':scope > b'), '::after').content, icon: /svg/.test(cs(d.querySelector(':scope > p'), '::before').backgroundImage), dotted: cs(d.querySelector('.buttons button')).outlineStyle }; });
+    check(r.state === state && r.bar === bar && r.face === 'rgb(192, 192, 192)' && r.x.includes('×') && r.icon && r.dotted === 'dotted', `Win95 phone: the ${state} dialog (bar, face, [×], icon, focus rectangle)`, JSON.stringify(r));
+    await phone.page.screenshot({ path: path.join(OUT, `v2-w95-phone-${state}.png`) });
+    await phone.page.locator('#overlay .dialog button').nth(0).click();
+    await until(() => page.evaluate(([id, p]) => !!window.WAY.state().answers[id]?.[p], [iid, pid]), { label: 'phone tap ' + state });
+  }
+  await phone.close();
+
+  // the spiral: 15 answers, duplicates, a BCE year and two "never"
+  const sp = await page.evaluate(async () => {
+    const vals = [1582, 1582, 1582, 1600, 1500, -46, -46, 1066, 1700, 1789, 1450, 1610, 1580, null, null];
+    await SHOW('spiral', { seg: 'year', label: 'ROUND 7', title: 'WHAT YEAR WAS THIS?', answer: 1582, answerLabel: '1582', guesses: vals.map((v, i) => v == null ? { pid: 'p' + i, never: true } : { pid: 'p' + i, value: v }),
+      closest: [{ pid: 'p0', name: 'Leni', value: 1582, days: 60 }, { pid: 'p1', name: 'Robin', value: 1582, days: 60 }, { pid: 'p12', name: 'Noor', value: 1580, days: 14 }],
+      line: 'For ten days nobody was born, nobody died, and nothing happened. Very restful.', counter: 'written in 2026 about 1582' }, 'wheel', .35, 'none');
+    await new Promise(z => setTimeout(z, 3200));
+    const R = e => e.getBoundingClientRect(), hit = (a, b) => a.left < b.right && b.left < a.right && a.top < b.bottom && b.top < a.bottom;
+    const labels = [...document.querySelectorAll('.now .spiral .guess-label')], ans = document.querySelector('.now .spiral .ans, .now .spiral g[style]');
+    const block = [ans, document.querySelector('.now .closest'), document.querySelector('.now .center.bottom .kicker'), document.querySelector('.now .label')].filter(Boolean).map(R);
+    return { texts: labels.map(l => l.textContent), clear: labels.every(l => block.every(b => !hit(R(l), b))), apart: labels.every((a, i) => labels.every((b, j) => j <= i || !hit(R(a), R(b)))),
+      opacity: +getComputedStyle(labels[0]).opacity, never: document.querySelector('.now .closest .never')?.textContent, size: parseFloat(getComputedStyle(labels[0]).fontSize) };
+  });
+  check(sp.texts.includes('46 BCE ×2') && sp.texts.includes('1066') && sp.texts.length >= 10, 'spiral: every answer as a faint label, duplicates merged, BCE written out', sp.texts.join(', '));
+  check(sp.clear && sp.apart, 'spiral: no label covers the answer, the closest list, the line, the label or another label');
+  check(sp.opacity < .7 && sp.size >= 16 && sp.never === 'never ×2', 'spiral: labels are background (faint, sofa-sized); "never ×2" listed once', `opacity ${sp.opacity}, ${sp.size} px`);
+  await page.screenshot({ path: path.join(OUT, 'v2-spiral-all-answers.png') });
 
   // ---------- 5 · reload keeps the history, sigils and truths ----------
   await sleep(600);

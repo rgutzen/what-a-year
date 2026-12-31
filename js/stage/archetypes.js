@@ -91,22 +91,25 @@ function spiral(d, env) {
     let path = ''; for (let k = 0; k <= 300; k++) { const [x, yy] = g.Pu(g.ulo + (g.uhi - g.ulo) * k / 300); path += (path ? 'L' : 'M') + x.toFixed(1) + ',' + yy.toFixed(1); }
     const ticks = spiralTicks(g, kind).map(y => { const [x, yy] = g.P(y); return `<text x="${x.toFixed(1)}" y="${(yy - 14).toFixed(1)}" fill="${INK.bone}" opacity=".6" font-size="16" text-anchor="middle">${esc(fmtValue(y, kind))}</text>`; }).join('');
     const dots = gs.map((x, i) => { const [cx, cy] = g.P(x.value); return `<circle cx="${cx.toFixed(1)}" cy="${cy.toFixed(1)}" r="9" fill="${inkOf(env, x.pid)}"${env.live ? ` class="arr" style="animation-delay:${i * 60}ms"` : ''}/>`; }).join('');
-    let ans = '';
+    let ans = '', ansBox = null;
     if (num(d.answer)) {
       const [ax, ay] = g.P(d.answer), right = ax < 1000, lab = (d.approx ? '≈ ' : '') + (d.answerLabel ?? fmtValue(d.answer, kind));
+      const aw = String(lab).length * 19 + 8;
+      ansBox = { x: Math.min(ax - 26, right ? ax : ax - 30 - aw), y: ay - 28, w: 26 + 30 + aw + (right ? 0 : 26), h: 56 };
       ans = `<g class="${env.live ? 'ans' : ''}" style="animation-delay:${gs.length * 60 + 500}ms"><circle cx="${ax.toFixed(1)}" cy="${ay.toFixed(1)}" r="22" fill="none" stroke="${INK.teal}" stroke-width="3"/>`
-        + `<text x="${(ax + (right ? 30 : -30)).toFixed(1)}" y="${(ay + 10).toFixed(1)}" text-anchor="${right ? 'start' : 'end'}" fill="${INK.teal}" font-size="34" font-family="Palatino, P052, serif" font-weight="700">${esc(lab)}</text></g>`;
+        + `<text x="${(ax + (right ? 30 : -30)).toFixed(1)}" y="${(ay + 10).toFixed(1)}" text-anchor="${right ? 'start' : 'end'}" fill="${INK.teal}" font-size="34" font-family="Palatino, P052, serif" font-weight="700" stroke="#120b1f" stroke-width="6" paint-order="stroke" stroke-linejoin="round">${esc(lab)}</text></g>`;
     }
-    svg = `<svg class="spiral" viewBox="0 0 1280 720"><path d="${path}" fill="none" stroke="${INK.ochre}" stroke-width="2" stroke-dasharray="3 7" opacity=".7"/>${ticks}${dots}${ans}</svg>`;
+    const labels = guessLabels(g, gs, kind, { ansBox, closest: (d.closest || []).slice(0, 5), never, line: d.line, ticks: spiralTicks(g, kind) });
+    svg = `<svg class="spiral" viewBox="0 0 1280 720"><path d="${path}" fill="none" stroke="${INK.ochre}" stroke-width="2" stroke-dasharray="3 7" opacity=".7"/>${ticks}${labels}${dots}${ans}</svg>`;
   }
   const closest = (d.closest || []).slice(0, 5).map((c, i) => `<div${i === 0 ? ' class="first"' : ''}><b>${esc(c.name ?? env.who(c.pid).name)}</b> ${esc(fmtValue(c.value, kind))} · ${days(c.days ?? 0)}</div>`).join('');
   return label(d, 'reveal') + svg
-    + (closest || never ? `<div class="closest">${closest}${never ? `<div class="dim">${never} said never</div>` : ''}</div>` : '')
+    + (closest || never ? `<div class="closest">${closest}${never ? `<div class="dim never">never ×${never}</div>` : ''}</div>` : '')
     + (d.line ? `<div class="center bottom"><div class="kicker">${tx(d.line)}</div></div>` : '');
 }
 
 // ---------- the year ring: the scoreboard's circle (also The End and The Beginning) ----------
-// One ellipse for the year 2027: 1 January at the top, clockwise. Twelve month names outside it, a
+// One ellipse for the scored year (2026 since 6a): 1 January at the top, clockwise. Twelve month names outside it, a
 // long tick at each month's first day and short ticks on the 8th, 15th and 22nd. A score in days
 // is a place on this ring, so the ring itself is the scale (user note, 2026-12-31).
 export const MONTHS = ['January', 'February', 'March', 'April', 'May', 'June', 'July', 'August', 'September', 'October', 'November', 'December'];
@@ -114,7 +117,7 @@ const MONTH_START = [0, 31, 59, 90, 120, 151, 181, 212, 243, 273, 304, 334, 365]
 const RING = { R: 440, squash: .58, cy: 360 };
 const ringXY = (d, R = RING.R) => { const a = d / 365 * TAU - Math.PI / 2; return [CX + Math.cos(a) * R, RING.cy + Math.sin(a) * R * RING.squash]; };
 const clampDay = v => num(v) ? Math.max(0, Math.min(364, v)) : 0;
-const shortDate = s => String(s || '').replace(/\s+2027$/, '');
+const shortDate = s => String(s || '').replace(/\s+2026$/, '');   // scores count through 2026 (6a); other years stay in full
 
 function yearRing({ start = true } = {}) {
   const { R, squash, cy } = RING, f = v => v.toFixed(1);
@@ -175,6 +178,39 @@ function ringLayout(entries, { dx = 80, dy = 74, cols = 7, side = 3 } = {}) {
   return out;
 }
 
+// Every given answer, faint, beside its dot (6a): one label per distinct value ("1582 ×3", "46 BCE").
+// A label never covers the answer, the closest list, the slide's line, the label row or another label;
+// it tries eight places around its dot and is left out when none is free. It avoids dots and ticks if it can.
+function guessLabels(g, gs, kind, { ansBox, closest = [], never = 0, line = '', ticks = [] }) {
+  const hard = [], soft = [], f = v => v.toFixed(1);
+  const hit = (a, b) => a.x < b.x + b.w && b.x < a.x + a.w && a.y < b.y + b.h && b.y < a.y + a.h;
+  if (ansBox) hard.push(ansBox);
+  hard.push({ x: 0, y: 0, w: 1280, h: 58 });                                  // the label row
+  const rows = closest.length + (never ? 1 : 0);
+  if (rows) hard.push({ x: 1220 - 340, y: 104, w: 352, h: rows * 38 + 8 });   // .closest (right 60, top 110)
+  if (line) { const n = Math.max(1, Math.ceil(String(line).length * 12.5 / 980)); hard.push({ x: 140, y: 720 - 60 - n * 33 - 6, w: 1000, h: n * 33 + 12 }); }
+  hard.push({ x: 300, y: 684, w: 680, h: 36 });                               // the progress bar
+  for (const y of ticks) { const [x, yy] = g.P(y), w = fmtValue(y, kind).length * 9 + 6; soft.push({ x: x - w / 2, y: yy - 30, w, h: 20 }); }
+  for (const x of gs) { const [cx, cy] = g.P(x.value); soft.push({ x: cx - 10, y: cy - 10, w: 20, h: 20 }); }
+  const groups = new Map();
+  for (const x of gs) groups.set(x.value, (groups.get(x.value) || 0) + 1);
+  const placed = [];
+  let out = '';
+  for (const [v, n] of [...groups].sort((a, b) => b[1] - a[1] || a[0] - b[0])) {
+    const text = fmtValue(v, kind) + (n > 1 ? ` ×${n}` : ''), w = text.length * 9.2 + 4, h = 20, [cx, cy] = g.P(v);
+    const near = [[14, -h / 2], [-14 - w, -h / 2], [-w / 2, -14 - h], [-w / 2, 14], [12, -12 - h], [-12 - w, -12 - h], [12, 12], [-12 - w, 12]];
+    const far = [[-w / 2, -36 - h], [-w / 2, 36], [40, -h / 2], [-40 - w, -h / 2]];   // a dot under the answer: a little further out
+    const spots = [...near, ...far]
+      .map(([dx, dy]) => ({ x: cx + dx, y: cy + dy, w, h })).filter(b => b.x > 8 && b.x + b.w < 1272 && b.y > 8 && b.y + b.h < 712);
+    const ok = b => !hard.some(t => hit(b, t)) && !placed.some(t => hit(b, t));
+    const box = spots.find(b => ok(b) && !soft.some(t => hit(b, t) && !(t.w === 20 && Math.abs(t.x + 10 - cx) < 1 && Math.abs(t.y + 10 - cy) < 1))) || spots.find(ok);
+    if (!box) continue;
+    placed.push(box);
+    out += `<text class="guess-label" data-value="${esc(v)}" x="${f(box.x + 2)}" y="${f(box.y + h - 4)}">${esc(text)}</text>`;
+  }
+  return out ? `<g class="guess-labels" aria-hidden="true">${out}</g>` : '';
+}
+
 // ---------- the templates ----------
 
 export const ARCHETYPES = {
@@ -190,10 +226,10 @@ export const ARCHETYPES = {
       + ps.map((p, i) => { const a = i / n * TAU - Math.PI / 2; return sg(env, p.pid, CX + Math.cos(a) * 500, CY + Math.sin(a) * 290, { name: true, size: 60 }); }).join('');
   },
 
-  // 2 · The End: the scoreboard first; every sigil clustered on 31 Dec 2027.
+  // 2 · The End: the scoreboard first; every sigil clustered on 31 Dec 2026 (6a).
   'the-end'(d, env) {
     const ps = d.players || [], pos = ringLayout(ps.map(p => ({ pid: p.pid, days: 364 })), { dx: 52, dy: 48, cols: 9 });
-    return yearRing() + `<div class="center"><div><div class="kicker">${esc(d.title || 'FINAL RESULTS')}</div><h2>Everyone finishes on<br>${esc(d.date || '31 December 2027')}.</h2>`
+    return yearRing() + `<div class="center"><div><div class="kicker">${esc(d.title || 'FINAL RESULTS')}</div><h2>Everyone finishes on<br>${esc(d.date || '31 December 2026')}.</h2>`
       + `<div class="kicker" style="margin-top:16px">${tx(d.line || 'tonight only decides the order')}</div></div></div>`
       + ps.map((p, i) => { const [x, y] = pos.get(p.pid); return sg(env, p.pid, x, y, { size: 44, ring: false, delay: i * 40 }); }).join('');
   },
@@ -334,7 +370,7 @@ export const ARCHETYPES = {
       `<h1 class="sheen">${tx(d.title || 'THE BEGINNING')}</h1>`,
       `<h2>The prophecy chose ${esc(xName || '…')}.<br>The year chose ${esc(yName || '…')}.</h2>` + (X.pid && X.pid === Y.pid ? `<div class="kicker" style="margin-top:14px">${esc(d.fulfilled || 'The prophecy fulfilled itself.')}</div>` : ''),
       `<h2>${esc(yName)} has lived until<br>${esc(yDate)}.</h2><div class="kicker" style="margin-top:14px">${tx(d.line || 'nobody gets to the end of a year before it happens')}</div>`,
-      `<div class="sysdlg static" data-state="ghost"><div class="bar"><span>${esc(d.dialogTitle || 'ghost of 2026')}</span><i></i></div><div class="txt">Restart the year?</div><div class="row"><span>Yes</span></div></div>`,
+      `<div class="sysdlg static" data-state="ghost" data-icon="warn"><div class="bar"><span>${esc(d.dialogTitle || 'ghost of 2026')}</span><i></i></div><div class="lines"><i class="ico"></i><div class="txt">Restart the year?</div></div><div class="row"><span>Yes</span></div></div>`,
       `<h2>${tx(d.welcome || 'Welcome to our moment of shared reality.')}</h2>`,
     ];
     const body = d.text ? `<h2>${tx(d.text)}</h2>` : texts[Math.max(0, Math.min(4, step))];
