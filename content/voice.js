@@ -12,7 +12,7 @@ export const voice = {
     row: 2,
     counter: 'round 9 of 9 · counting down, as one does',
     ghost: ['H2a'],
-    phone: { vote: 'pick who wins. they have already won, in some direction.' },
+    phone: { vote: 'pick who wins. just remember.' },
   },
   'red-asked': {
     row: 3,
@@ -42,7 +42,7 @@ export const voice = {
     row: 7,
     counter: 'drawn in 2026 · haunting until further notice',
     ghost: ['H7a', 'H7b', 'H7c', 'H7d'],
-    phone: { draw: 'draw what followed you this year. it is probably standing behind you.', guess: 'you know who drew this. you knew before they drew it.' },
+    phone: { draw: 'draw what followed you this year.', guess: 'you know who drew this. you knew before they drew it.' },
   },
   'red-returned': {
     row: 8,

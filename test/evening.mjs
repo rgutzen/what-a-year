@@ -53,10 +53,15 @@ function pilotStep({ PNG, KEEP, i }) {
     }
     case 'guess-author': v = { guesses: Object.fromEntries((spec.items || []).map(it => [it.n, others[(i + it.n) % Math.max(1, others.length)]?.pid])) }; break;
     case 'timed-tap': v = { ms: 52000 + i * 1300 }; break;
-    case 'midnight':
-      if (i % 2) { try { const k = `way:local:${pub.room}:${W.pid}`; const o = JSON.parse(localStorage.getItem(k) || '{}'); o.midnight = { text: `kept by ${i}`, t: Date.now() }; localStorage.setItem(k, JSON.stringify(o)); } catch {} v = { share: false }; }
-      else v = { text: `shared by ${i}`, share: true };
-      break;
+    case 'midnight': {
+      // through the component itself: type, then tap "Keep it for me" (odd phones) or "Share" (even phones)
+      const ta = document.querySelector('#main [data-component="midnight"] textarea');
+      const b = document.querySelector(`#main [data-component="midnight"] [data-mode="${i % 2 ? 'keep' : 'share'}"]`);
+      if (!ta || !b) return null;
+      if (!ta.value) { ta.value = i % 2 ? `kept by ${i}` : `shared by ${i}`; ta.dispatchEvent(new Event('input', { bubbles: true })); }
+      b.click();
+      return 'midnight';
+    }
     case 'show': return null;   // display only (the phone's own oracle card)
     default: v = { text: 'ok' };
   }
@@ -75,9 +80,13 @@ try {
   await Promise.all(phones.map((p, i) => until(() => p.page.evaluate(n => window.WAY.join(n), 'Player ' + i), { label: p.name + ' join' })));
   await until(() => H(n => Object.keys(window.WAY.state().players).length >= n, N), { timeout: 60000, label: `${N} joined` });
   check(true, `${N} phones joined`, `${((Date.now() - t0) / 1000).toFixed(1)} s`);
+  // the conductor plays too, joining last (so H1b, which goes to the second joiner, is not about it)
+  await until(() => cond.page.evaluate(n => window.WAY.join(n), 'Conductor'), { label: 'conductor join' });
+  await until(() => H(n => Object.keys(window.WAY.state().players).length >= n, N + 1), { timeout: 30000, label: 'conductor joined' });
+  const condPid = await cond.page.evaluate(() => window.WAY.pid);
 
   // autopilots
-  const pilots = phones.map((p, i) => (async () => { while (!stopPilots) { try { await p.page.evaluate(pilotStep, { PNG, KEEP, i }); } catch {} await sleep(400); } })());
+  const pilots = [...phones, cond].map((p, i) => (async () => { while (!stopPilots) { try { await p.page.evaluate(pilotStep, { PNG, KEEP, i }); } catch {} await sleep(400); } })());
 
   const step = async (cmd, label) => {
     const key = await H(() => window.WAY.broadcast().stepKey);
@@ -86,6 +95,7 @@ try {
     await until(() => H(k => window.WAY.broadcast().stepKey !== k, key), { timeout: 120000, label });
   };
   const skipped = new Set();
+  let earlyTried = false;
   for (let s = 0; s < 500; s++) {
     const st = await H(() => ({ id: window.WAY.timeline.id, over: window.WAY.timeline.over, arch: window.WAY.state().view.slide?.archetype,
       open: (window.WAY.state().view.inputs || []).map(i => window.WAY.state().inputs[i]).filter(i => i && !i.closed && !i.overlay && i.owner !== 'ghost').map(i => ({ id: i.id, n: Object.keys(window.WAY.state().answers[i.id] || {}).length, need: i.to ? i.to.length : Object.keys(window.WAY.state().players).length })),
@@ -96,6 +106,13 @@ try {
     if (st.open.some(o => o.n < o.need)) { try { await until(() => H(ids => ids.every(([id, need]) => Object.keys(window.WAY.state().answers[id] || {}).length >= need), st.open.map(o => [o.id, o.need])), { timeout: 10000, label: 'answers' }); } catch {} }
     if (st.heavy && st.items >= 3 && !skipped.has(st.id)) { skipped.add(st.id); await cond.page.evaluate(() => window.WAY.cmd('skip')); await sleep(300); }
     if (SHOTS) { const n = String(s).padStart(3, '0'); await host.page.evaluate(() => window.WAY.stage.settled()).catch(() => {}); await sleep(2500); await host.page.screenshot({ path: `${SHOTS}/tv-${n}-${st.id}.png` }).catch(() => {}); await phones[3].page.screenshot({ path: `${SHOTS}/ph-${n}-${st.id}.png` }).catch(() => {}); }
+    // review-3 #4: a "reveal" tap on the Prophecy's title card is too early: nothing is marked, no haunt fires
+    if (st.id === 'prophecy' && !earlyTried) {
+      earlyTried = true;
+      await step('reveal', 'early reveal');
+      const e = await H(() => ({ n: window.WAY.timeline.history().filter(x => x.ev === 'reveal' && x.seg === 'prophecy').length, h2a: window.WAY.state().ghost.fired.includes('H2a'), rev: Object.keys(window.WAY.state().view.revealed || {}).filter(k => /prophecy/.test(k)).length, awards: Object.keys(window.WAY.state().awards || {}).filter(k => /prophecy/.test(k)).length }));
+      check(e.n === 0 && !e.h2a && e.rev === 0 && e.awards === 0, 'an early reveal tap neither marks, nor fires H2a, nor scores', JSON.stringify(e));
+    }
     await step('next', `step ${s} in ${st.id}`);
   }
   const tl = await H(() => ({ order: window.WAY.timeline.data.order, dropped: window.WAY.timeline.data.dropped, hist: window.WAY.timeline.history().filter(e => e.ev === 'op').map(e => `${e.op}:${e.by}:${JSON.stringify(e.result)}`) }));
@@ -106,9 +123,15 @@ try {
   check(tl.hist.some(h => h.startsWith('rewind')) && visited.some(v => v.startsWith('consensus')), 'the ghost rewind replayed C2', tl.hist.filter(h => h.startsWith('rewind')).join());
   const sc = await H(() => window.WAY.broadcast().scores);
   const days = Object.values(sc);
-  check(days.length === N && days.every(d => d > 0) && new Set(days).size > 1, 'every player scored days, and the scores differ', `min ${Math.min(...days)}, max ${Math.max(...days)}`);
-  const c2runs = await H(() => Object.keys(window.WAY.state().awards || {}).filter(k => /consensus\/C2/.test(k)));
-  check(c2runs.length >= 2 || (await H(() => JSON.stringify(window.WAY.state()).includes('C2#2'))), 'the rewound C2 scored under its own run key', c2runs.join());
+  const pr = await H(() => ({ n: window.WAY.timeline.history().filter(x => x.ev === 'reveal' && x.seg === 'prophecy').length, h2a: window.WAY.state().ghost.fired.includes('H2a') }));
+  check(pr.n === 1 && pr.h2a, 'the real Prophecy reveal is marked once and H2a fires then', JSON.stringify(pr));
+  const gh = await H(() => { const s = window.WAY.state(); return { cpid: s.conductorPid, picked: (s.ghost.results || []).map(r => r.pid).filter(Boolean), to: Object.values(s.inputs).filter(i => i.owner === 'ghost' && i.to).flatMap(i => i.to) }; });
+  check(gh.cpid === condPid && gh.picked.length >= 3 && !gh.picked.includes(condPid) && !gh.to.includes(condPid), 'the ghost never picks the conductor\'s phone (review-3 #3)', `${gh.picked.length} offers, ${gh.to.length} one-phone dialogs`);
+  check(days.length === N + 1 && days.every(d => d > 0) && new Set(days).size > 1, 'every player scored days, and the scores differ', `min ${Math.min(...days)}, max ${Math.max(...days)}`);
+  const c2 = await H(() => { const a = window.WAY.state().awards || {}; return { first: (a['consensus/C2'] || []).length, again: (a['consensus/C2#2'] || []).length, days: (a['consensus/C2#2'] || []).reduce((t, x) => t + x.days, 0) }; });
+  check(c2.first > 0 && c2.again > 0 && c2.days > 0, 'the rewound C2 scored again: awards under consensus/C2 and under consensus/C2#2', JSON.stringify(c2));
+  const leak = await H(() => { const t = JSON.stringify(window.WAY.state()) + JSON.stringify(window.WAY.broadcast()); return /kept by/.test(t); });
+  check(!leak, 'a kept midnight message never reaches the host: not in its state, not in the broadcast');
   check(await H(() => !!localStorage.getItem('way:capsule') && JSON.parse(localStorage.getItem('way:capsule')).predictions?.length > 0), 'the time capsule is saved on the host');
   check(await H(() => (window.WAY.state().ghost?.fired || []).length >= 15), 'the ghost haunted', `${await H(() => window.WAY.state().ghost?.fired?.length)} haunt points fired`);
   check(await H(() => window.WAY.state().ghost?.title === '2026'), 'after Round 4 the ghost is named "2026"');
@@ -117,6 +140,8 @@ try {
   const shared = await H(() => window.WAY.broadcast().midnight?.shared?.length || 0);
   check(shared > 0, 'the shared midnight messages travel in the broadcast before 00:00', `${shared}`);
   await sleep(2500);   // phones store them
+  // watch the TV's dialog layer for the "not responding" window (review-3 #6)
+  await H(() => { window.__hung = []; const t0 = performance.now(); new MutationObserver(ms => { for (const m of ms) for (const [sign, list] of [['+', m.addedNodes], ['-', m.removedNodes]]) list.forEach(n => { if (n.classList?.contains('sysdlg') && /not responding/.test(n.textContent)) window.__hung.push([sign, Math.round(performance.now() - t0)]); }); }).observe(document.querySelector('.dlg-layer'), { childList: true }); });
   const offset = await H(() => new Date(new Date().getFullYear() + 1, 0, 1).getTime() - Date.now() + 2000);
   await Promise.all([host, cond, ...phones].map(p => p.page.evaluate(o => { window.WAY_CLOCK_OFFSET = o; }, offset)));
   // at 00:00 every phone first shows the ghost's last dialog; [Let it go] opens the messages (STORY §4.5.6)
@@ -136,6 +161,12 @@ try {
   check(!p0.concat(p1).some(t => /Player \d/.test(t)), 'midnight messages carry no names');
   await until(() => H(() => window.WAY.state().midnightPlayed && window.WAY.state().ghost?.fired?.includes('H00a')), { timeout: 15000, label: 'host midnight' });
   check(await H(() => window.WAY.state().ghost.title === '2026 (not responding)'), 'the TV: 2026 stops responding at 00:00');
+  // review-3 #6: the TV's "not responding" dialog fades before the truths and never covers them
+  await until(() => H(() => window.__hung.some(e => e[0] === '-')), { timeout: 10000, label: 'the TV dialog closes' }).catch(() => {});
+  const hung = await H(() => window.__hung);
+  const after = await H(() => window.WAY.stage.dialogs().filter(x => /not responding/.test(x.spec.title || '')).length);
+  const sawHung = hung.some(e => e[0] === '+') && hung.some(e => e[0] === '-');
+  check(sawHung && after === 0, 'the TV: the "not responding" dialog shows, then closes', JSON.stringify(hung) + ` · open after: ${after}`);
   // a phone reloaded after midnight still opens its messages (by its own clock, from localStorage)
   await phones[2].page.reload(); await phones[2].page.evaluate(o => { window.WAY_CLOCK_OFFSET = o; }, offset); await phones[2].page.evaluate(() => window.WAY.ready);
   await until(() => phones[2].page.evaluate(() => window.WAY.midnightHung()), { timeout: 10000, label: 'reloaded phone: [Let it go]' });

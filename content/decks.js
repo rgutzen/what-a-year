@@ -11,17 +11,17 @@ export const year = [
     "prompt": "Thursday the 4th of October was followed directly by Friday the 15th of October. The Pope deleted ten days from the calendar. What year?",
     "answer": 1582,
     "approx": false,
-    "reveal": "For ten days nobody was born, nobody died, and nothing happened. Very restful. Britain refused to join for 170 years.",
+    "reveal": "For ten days nobody was born, nobody died, and nothing happened..",
     "source": "en.wikipedia.org/wiki/Gregorian_calendar: \"The Julian calendar day Thursday, 4 October 1582 was followed by the first day of the Gregorian calendar, Friday, 15 October 1582\"; en.wikipedia.org/wiki/Calendar_(New_Style)_Act_1750: \"Wednesday, 2 September 1752 be followed by Thursday, 14 September 1752\"; 170 = 1752 − 1582"
   },
   {
     "id": "P2",
     "cat": "past",
     "teaser": "The longest year",
-    "prompt": "This year lasted 445 days. Julius Caesar stretched it to put the calendar back in line with the seasons. What year?",
+    "prompt": "What was the longest year?",
     "answer": -46,
     "approx": false,
-    "reveal": "It was later called the year of confusion. Ours only felt like it.",
+    "reveal": "This year lasted 445 days. Julius Caesar stretched it to put the calendar back in line with the seasons. It was later called the year of confusion. Ours only felt like it.",
     "source": "en.wikipedia.org/wiki/46_BC: \"the longest calendar year in recorded history, lasted 445 days\"; iflscience.com (46 BCE article): \"sometimes referred to as annus confusionis\""
   },
   {
@@ -41,7 +41,7 @@ export const year = [
     "prompt": "The German Empire sets every clock forward by one hour: the first country-wide summer time. What year?",
     "answer": 1916,
     "approx": false,
-    "reveal": "Summer time began as a war measure. We are still arguing about it.",
+    "reveal": "Summer time began as a war measure.",
     "source": "timeanddate.com/time/europe/daylight-saving-history.html: \"On April 30, 1916, at the height of World War I, clocks in the German Empire were set forward by one hour to start the world's first countrywide DST\""
   },
   {
@@ -61,7 +61,7 @@ export const year = [
     "prompt": "For the first time, the world's clocks show 23:59:60: an extra second, because the Earth turns slightly slower than atomic clocks tick. What year?",
     "answer": 1972,
     "approx": false,
-    "reveal": "27 leap seconds have been added since. The last one was on the 31st of December 2016: that New Year's Eve lasted one second longer.",
+    "reveal": "27 leap seconds have been added since. The last one was on the 31st of December 2016.",
     "source": "nist.gov (leap seconds): \"The first leap second was inserted into the UTC time scale on June 30, 1972.\"; en.wikipedia.org/wiki/Leap_second: \"In total, 27 leap seconds were added to UTC, with the final occurring on 31 December 2016\""
   },
   {
@@ -71,47 +71,47 @@ export const year = [
     "prompt": "A German chemist invents the lighter. Hint: the match comes later. What year?",
     "answer": 1823,
     "approx": false,
-    "reveal": "The lighter came three years before the match. Progress doesn't always know its own order.",
+    "reveal": "The lighter came three years before the match.",
     "source": "en.wikipedia.org/wiki/Döbereiner's_lamp: \"a lighter invented in 1823\"; smokingpipes.com: \"the first lighter was invented in 1823, three years before the first friction match\""
   },
   {
     "id": "P19",
     "cat": "past",
     "teaser": "The first Brazilian butt lift",
-    "prompt": "Dr Ivo Pitanguy publishes the first buttock-lift surgery, in Brazil. What year?",
+    "prompt": "What year was the first Brazilian butt lift?",
     "answer": 1964,
     "approx": false,
-    "reveal": "Beauty knows no bounds. The modern version, with fat grafting, came decades later.",
+    "reveal": "Dr Ivo Pitanguy publishes the first buttock-lift surgery, in Brazil. The modern version, with fat grafting, came decades later.",
     "source": "dazeddigital.com/beauty/article/46497: \"In 1964, Pitanguy published a paper on early buttock lift surgery, which removed excess skin and tissue to correct sagging.\" The user's 1960 was not found; \"decades later\" is not checked"
   },
   {
     "id": "P20",
     "cat": "past",
     "teaser": "Death of the last dinosaur",
-    "prompt": "The Chicxulub asteroid hits Earth, and the last non-avian dinosaurs die. What year?",
+    "prompt": "The last dinosaur dies. What year?",
     "answer": -66038942,
     "approx": true,
-    "reveal": "It happened on a Tuesday, in spring. The spring comes from a 2022 study. The Tuesday is what this room now decides.",
+    "reveal": "The Chicxulub asteroid hits Earth. It happened on an otherwise quaint spring Tuesday.",
     "source": "en.wikipedia.org/wiki/Chicxulub_crater: \"66,043,000 ± 11,000 years ago\"; nature.com/articles/s41586-022-04446-1: \"the timing of the Chicxulub impact in boreal spring\". The answer keeps the user's figure, which lies inside that uncertainty; the false precision is the joke"
   },
   {
     "id": "P21",
     "cat": "past",
     "teaser": "The tea bag",
-    "prompt": "A New York tea merchant sends out samples in little silk bags. His customers dunk the whole bag in hot water. What year?",
+    "prompt": "Invention of the tea bag. What year?",
     "answer": 1908,
     "approx": false,
-    "reveal": "A revolution was born. Two women in Milwaukee had already filed a patent for a tea-leaf holder in 1901. Nobody remembers them.",
+    "reveal": "A New York tea merchant sends out samples in little silk bags. His customers dunk the whole bag in hot water. Two women in Milwaukee had already filed a patent for a tea-leaf holder in 1901. Nobody remembers them.",
     "source": "99percentinvisible.org (silk tea sacks): \"Around 1908, New York-based coffee and tea importer/exporter Thomas Sullivan began sending tea samples in silk bags\"; legal-patent.com: \"Roberta C. Lawson and Mary McLaren from Milwaukee, Wisconsin, filed a patent application on 26 August 1901\""
   },
   {
     "id": "P22",
     "cat": "past",
     "teaser": "A dog gets papers",
-    "prompt": "Edinburgh's Lord Provost pays the licence of Greyfriars Bobby, a dog famous for guarding his owner's grave, so that Bobby may stay in the city legally. What year?",
+    "prompt": "The first dog gets voting rights. What year?",
     "answer": 1867,
     "approx": false,
-    "reveal": "Bobby didn't get the vote. He got a licence, nine years after his owner died. A dog first held office in 1998: Goofy, mayor of Rabbit Hash, Kentucky.",
+    "reveal": "Edinburgh's Lord Provost pays the citizen licence of Greyfriars Bobby, a dog famous for guarding his owner's grave, so that Bobby may stay in the city legally. A dog first held office in 1998: Goofy, mayor of Rabbit Hash, Kentucky.",
     "source": "en.wikipedia.org/wiki/Greyfriars_Bobby: \"In 1867 the lord provost of Edinburgh, Sir William Chambers …\" and \"Gray reportedly died of tuberculosis on 15 February 1858\"; rabbithash.us/dog-mayors: \"Goofy won the first-ever Rabbit Hash mayoral election in 1998\""
   },
   {
