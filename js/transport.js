@@ -44,9 +44,14 @@ export function joinUrl(base, { room, key, token = null, brokers = null }) {
 const enc = new TextEncoder(), dec = new TextDecoder();
 const fromB64url = s => Uint8Array.from(atob(s.replace(/-/g, '+').replace(/_/g, '/') + '==='.slice((s.length + 3) % 4)), c => c.charCodeAt(0));
 
-export async function makeCodec(key) {
+// Plan B (3e): when every broker is plain ws:// on a LAN address, both sides travel in plaintext, so a host
+// opened on localhost (a secure context, which could encrypt) still understands phones on plain http
+// (no crypto.subtle). ws://localhost keeps encryption, so local test runs still exercise AES-GCM.
+export const lanOnly = (brokers = []) => brokers.length > 0 && brokers.every(b => /^ws:\/\//.test(b) && !/^ws:\/\/(localhost|127\.)/.test(b));
+
+export async function makeCodec(key, brokers = []) {
   const subtle = globalThis.crypto?.subtle;
-  if (!key || key === 'none' || !subtle) {
+  if (!key || key === 'none' || !subtle || lanOnly(brokers)) {
     return { encrypted: false, seal: async o => enc.encode(JSON.stringify(o)), open: async b => JSON.parse(dec.decode(new Uint8Array(b))) };
   }
   const k = await subtle.importKey('raw', fromB64url(key), 'AES-GCM', false, ['encrypt', 'decrypt']);
@@ -83,7 +88,7 @@ function connectOne(url, role, { onConnect, onMessage, log }) {
 // getBroadcast(): returns the object to broadcast (called once per tick).
 // onMessage(msg): every decrypted phone message, duplicates included (the host dedups by id).
 export async function hostTransport({ room, key, brokers = DEFAULT_BROKERS, getBroadcast, onMessage, log = () => {} }) {
-  const codec = await makeCodec(key), T = topics(room);
+  const codec = await makeCodec(key, brokers), T = topics(room);
   let last = 0, timer = null, closed = false, sent = 0;
   const conns = brokers.map(url => connectOne(url, 'host', {
     log,
@@ -118,7 +123,7 @@ export async function hostTransport({ room, key, brokers = DEFAULT_BROKERS, getB
 
 // onState(broadcast): every decrypted broadcast. Acks for this pid are handled here first.
 export async function phoneTransport({ room, key, pid, brokers = DEFAULT_BROKERS, onState, storage = globalThis.localStorage, log = () => {} }) {
-  const codec = await makeCodec(key), T = topics(room);
+  const codec = await makeCodec(key, brokers), T = topics(room);
   const boxKey = `way:outbox:${room}:${pid}`;
   const outbox = new Map();
   try { for (const m of JSON.parse(storage.getItem(boxKey) || '[]')) outbox.set(m.id, m); } catch {}
