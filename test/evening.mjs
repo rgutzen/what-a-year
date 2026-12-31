@@ -119,7 +119,14 @@ try {
   await sleep(2500);   // phones store them
   const offset = await H(() => new Date(new Date().getFullYear() + 1, 0, 1).getTime() - Date.now() + 2000);
   await Promise.all([host, cond, ...phones].map(p => p.page.evaluate(o => { window.WAY_CLOCK_OFFSET = o; }, offset)));
-  await until(() => phones[0].page.evaluate(() => window.WAY.midnightOpen()), { timeout: 15000, label: 'phone 0 opens at 00:00' });
+  // at 00:00 every phone first shows the ghost's last dialog; [Let it go] opens the messages (STORY §4.5.6)
+  await until(() => phones[0].page.evaluate(() => window.WAY.midnightHung()), { timeout: 15000, label: 'phone 0: 2026 stops responding at 00:00' });
+  const hungText = await phones[0].page.evaluate(() => document.querySelector('#midnight .midnight-hung')?.textContent || '');
+  check(/stopped responding/.test(hungText) && /Let it go/.test(hungText) && await phones[0].page.evaluate(() => !document.querySelector('#midnight .midnight-open')),
+    'phone at 00:00: "2026 has stopped responding. [Let it go]" before any message', hungText.trim());
+  const letGo = p => p.page.evaluate(() => { document.querySelector('#midnight .letgo')?.click(); return window.WAY.midnightOpen(); });
+  await until(() => phones[1].page.evaluate(() => window.WAY.midnightHung()), { timeout: 15000, label: 'phone 1 hung' });
+  check(await letGo(phones[0]) && await letGo(phones[1]), 'the [Let it go] tap opens the midnight messages');
   // read every page of phones 0 (shared) and 1 (kept)
   const readAll = p => p.page.evaluate(async () => { const out = []; for (let k = 0; k < 40; k++) { const el = document.querySelector('#midnight .midnight-open'); if (!el) break; out.push(el.textContent.trim()); const b = el.querySelector('.next'); if (!b) break; b.click(); await new Promise(r => setTimeout(r, 30)); } return out; });
   const p0 = await readAll(phones[0]), p1 = await readAll(phones[1]);
@@ -131,7 +138,8 @@ try {
   check(await H(() => window.WAY.state().ghost.title === '2026 (not responding)'), 'the TV: 2026 stops responding at 00:00');
   // a phone reloaded after midnight still opens its messages (by its own clock, from localStorage)
   await phones[2].page.reload(); await phones[2].page.evaluate(o => { window.WAY_CLOCK_OFFSET = o; }, offset); await phones[2].page.evaluate(() => window.WAY.ready);
-  await until(() => phones[2].page.evaluate(() => window.WAY.midnightOpen()), { timeout: 10000, label: 'reloaded phone opens' });
+  await until(() => phones[2].page.evaluate(() => window.WAY.midnightHung()), { timeout: 10000, label: 'reloaded phone: [Let it go]' });
+  await until(() => letGo(phones[2]), { timeout: 5000, label: 'reloaded phone opens' });
   check(true, 'a phone reloaded after 00:00 opens its messages');
 } catch (e) {
   check(false, 'evening run', e.message);

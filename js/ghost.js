@@ -18,6 +18,7 @@
 
 const DEFAULT_SECONDS = { offer: 30, presenceTv: 8, presencePhone: 15, result: 3 };
 const REVEAL_DELAY = 2.5;           // s after a reveal mark before its dialog, so the reveal slide is up
+const SHOW_DELAY = 1;               // s after a segment's first slide before an enter/exit presence (review-3 #1)
 const KIND_ALIAS = { write: 'text', predict: 'longtext', tap: 'timed-tap', guess: 'guess-author', vote: 'vote-entries', draw: 'draw' };
 
 export async function createGhost(api, opts = {}) {
@@ -140,7 +141,13 @@ export async function createGhost(api, opts = {}) {
         try { const v = api.ctx().answers(p.input)?.[pid]; if (v?.ms != null) extra.x = (v.ms / 1000).toFixed(1); } catch {}
       }
       extra.Name = nameOf(pid);
-      const d = phoneDialog({ ...spec, title: fill(spec.title, extra), text: fill(spec.text, extra) }, { to: [pid], seconds: SEC.presencePhone });
+      // [k]: the number of a ghost this player is guessing (H7d), from its guess-author spec (review-3 #7)
+      if (/\[k\]/.test(spec.text) && p.input) {
+        try { const inp = api.state?.()?.inputs?.[p.input]; const it = inp?.per?.[pid]?.items || inp?.spec?.items || []; if (it[0]?.n != null) extra.k = it[0].n; } catch {}
+      }
+      let ptext = fill(spec.text, extra);
+      if (/\[k\]/.test(ptext)) ptext = ptext.replace(/ghost \[k\]/g, 'this ghost').replace(/\[k\]/g, 'this one');
+      const d = phoneDialog({ ...spec, title: fill(spec.title, extra), text: ptext }, { to: [pid], seconds: SEC.presencePhone });
       d.result.then(d.close);
       if (h.where === 'phone') return;
     }
@@ -168,8 +175,7 @@ export async function createGhost(api, opts = {}) {
       phone.close(); api.cancelAlert?.();
       let line;
       if (out.by === 'exorcise') {
-        const lines = words.exorciseLines || ['Exorcised.'];
-        line = lines[mem().exorcisms++ % lines.length]; save();
+        line = exorciseLine();
       } else {
         if (out.by === 'timeout') out.button = h.onTimeout ?? (spec.buttons.length - 1);
         const label = spec.buttons[out.button] ?? '';
@@ -185,6 +191,12 @@ export async function createGhost(api, opts = {}) {
       await sleep(SEC.result); tv?.close?.();
       return out;
     } finally { busy.offer = false; }
+  }
+
+  function exorciseLine() {
+    const lines = words.exorciseLines || ['Exorcised.'];
+    const line = lines[mem().exorcisms++ % lines.length]; save();
+    return line;
   }
 
   // Is the row's operation legal right now? (the guard, checked before any dialog opens)
@@ -215,23 +227,40 @@ export async function createGhost(api, opts = {}) {
     return tl.apply(op, op === 'skip' ? {} : args, by ? 'player' : 'ghost');
   }
 
-  // Stage 2 of a fork: the room votes which segment stays; the loser is dropped.
+  // Stage 2 of a fork: the room votes which segment stays; the loser is dropped. The conductor can still
+  // exorcise while the room votes (STORY §4.5.2 step 2, review-3 #2): that cancels the drop. The vote is a
+  // group-choice input opened through ctx (as host.vote does), so an exorcise can close it at once.
   async function fork(h, tv) {
     const s2 = h.stage2 || {}, ids = s2.options || h.args?.pair || [];
     const options = ids.map((id, i) => ({ id, title: s2.buttons?.[i] || segTitle(id) }));
     tv?.close?.();
     const tv2 = tvDialog({ title: s2.title || mem().title, text: s2.text || 'Which one stays?', buttons: options.map(o => o.title),
       footer: words.flow?.forkWaiting || 'Waiting for all of you.', seconds: SEC.offer * scale, place: 'center' });
-    let winner = s2.onTie || ids[0];
-    try {
-      const v = await api.vote(options, { seconds: SEC.offer, prompt: s2.text });
-      const t = v?.tally || {}, max = Math.max(0, ...Object.values(t));
-      const leaders = ids.filter(id => (t[id] || 0) === max);
-      winner = max === 0 || leaders.length > 1 ? (s2.onTie || v?.winner || ids[0]) : leaders[0];
-    } catch (e) { log('fork vote failed', e?.message); }
+    const ctx = api.ctx();
+    const iid = ctx.ask('group-choice', { prompt: s2.text || 'Which one stays?', options }, { seconds: SEC.offer, owner: 'vote' });
+    const voted = ctx.wait(iid, { need: Math.max(1, players().length), seconds: SEC.offer }).then(got => ({ by: 'vote', got }));
+    const alert = api.notify?.({ text: `ghost → the room votes: ${options.map(o => o.title).join(' or ')}`, actions: ['exorcise'] }, { seconds: SEC.offer }) || new Promise(() => {});
+    const out = await Promise.race([voted, alert.then(a => (a === 'exorcise' ? { by: 'exorcise' } : new Promise(() => {})))]);
+    try { api.ctx().close(iid); } catch {}
+    api.cancelAlert?.();
+    if (out.by === 'exorcise') {
+      const line = exorciseLine();
+      mem().results.push({ id: h.id, stage: 2, by: 'exorcise', button: null, pid: null, at: now() }); save();
+      log(h.id, 'stage 2 exorcised');
+      tv2?.update?.({ footer: '' }); tv2?.line?.(line);
+      await sleep(SEC.result); tv2?.close?.();
+      return { exorcised: true };
+    }
+    const tally = Object.fromEntries(ids.map(id => [id, 0]));
+    for (const v of Object.values(out.got || {})) if (v?.option in tally) tally[v.option]++;
+    const max = Math.max(0, ...Object.values(tally));
+    const leaders = ids.filter(id => tally[id] === max);
+    const winner = max === 0 || leaders.length !== 1 ? (s2.onTie || ids[0]) : leaders[0];   // no votes or a tie: the ghost's choice
+    mem().results.push({ id: h.id, stage: 2, by: 'room', tally, winner, at: now() }); save();
     if (!tl.can('fork', { winner }).ok) { tv2?.close?.(); log('fork refused at apply', winner); return null; }
     const res = await tl.apply('fork', { winner }, 'room');
     const loser = res.drop;
+    tv2?.update?.({ footer: '' });
     tv2?.line?.(fill(words.flow?.forkResult || '[Winner] stays. [Loser] will never have happened.', { Winner: segTitle(winner), Loser: segTitle(loser) }));
     const after = words.afterDrop?.[loser];
     mem().afterDrop = { dropped: loser, kept: winner, host: after?.host || null, transition: after?.transition || null }; save();
@@ -260,17 +289,19 @@ export async function createGhost(api, opts = {}) {
     await sleep(6); tv?.close?.();
   }
 
-  // 00:00 (H00a): the ghost stops responding. The phones' "Let it go" opens the midnight messages
-  // (js/midnight.js, item 3b, reads the dialog answer); the TV shows "2026 has closed."
+  // 00:00 (H00a): the ghost stops responding on the TV. After 4 s the text becomes "2026 has closed." and
+  // the dialog fades, before the host's midnight sequence reaches the truths (review-3 #6). The phones'
+  // [Let it go] dialog belongs to js/midnight.js, which opens it by the phone's own clock (review-3 #5).
   async function midnight() {
     if (fired('H00a')) return;
     markFired('H00a');
     const M = words.midnight || {};
     setTitle(words.titles?.closed || '2026 (not responding)');
     const tv = M.tv ? tvDialog({ title: M.tv.title, text: M.tv.text, buttons: M.tv.buttons, place: 'center', state: 'hung' }) : null;
-    if (M.phone && players().length) { const d = phoneDialog({ title: M.phone.title, text: M.phone.text, buttons: M.phone.buttons, opens: M.phone.opens }); mem().midnightInput = d.iid; save(); }
     await sleep(M.tv?.after ?? 4);
-    if (M.tv?.then) tv?.line?.(M.tv.then);
+    if (M.tv?.then) tv?.update?.({ text: M.tv.then, buttons: [] });
+    await sleep(2);
+    tv?.close?.();
   }
 
   // ---------- dispatch ----------
@@ -280,6 +311,13 @@ export async function createGhost(api, opts = {}) {
     markFired(h.id);
     if (h.at.delay) await sleep(h.at.delay);
     if (ev === 'reveal') { await sleep(REVEAL_DELAY); await api.stage?.settled?.(); }
+    // An enter or exit presence waits for the segment's first slide: a dialog opened before that show()
+    // would be closed by it at once (closeOnShow; review-3 #1). An exit presence waits for the next enter.
+    const isPresence = !h.op || h.op === 'presence';
+    if (isPresence && !h.dialogRef && (ev === 'enter' || ev === 'exit')) {
+      if (ev === 'exit') await new Promise(r => { const off = tl.on('enter', () => { off(); r(); }); setTimeout(() => { off(); r(); }, 90000 * scale); });
+      await sleep(SHOW_DELAY); await api.stage?.settled?.();
+    }
     try {
       if (h.dialogRef === 'reveal') return await introduce();
       if (h.dialogRef === 'midnight') return await midnight();
@@ -306,7 +344,7 @@ export async function createGhost(api, opts = {}) {
         if (h.at.n === 'gallery') continue;
         if (!matches(h, evName, p)) continue;
         const w = play(h, evName, p);
-        if (ev === 'exit') waits.push(w);
+        if (ev === 'exit' && h.op && h.op !== 'presence') waits.push(w);   // only an offer (a fork) holds the next segment
       }
       if (waits.length) await Promise.all(waits);   // a fork must finish before the next segment starts
     };

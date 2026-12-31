@@ -179,8 +179,10 @@ async function playItems(tl, ids, gap = 700) { for (const it of ids) { const run
   check(H.dialogs.some(d => d.lines.includes(content.ghost.reveal.onNo)), 'reveal: a [No] tap gets "I\'m staying anyway"');
   clock = Date.parse('2027-01-01T00:00:01');
   await sleep(1300);
-  check(g.title() === '2026 (not responding)' && H.dialogs.some(d => /stopped responding/.test(d.spec.text)), 'midnight: 2026 stops responding at 00:00');
-  check(H.phoneDialogs.some(i => !i.to && /Let it go/.test((i.spec.buttons || []).join())), 'midnight: every phone gets [Let it go]');
+  const hungDlg = H.dialogs.find(d => /not responding/.test(d.spec.title || ''));
+  check(g.title() === '2026 (not responding)' && !!hungDlg, 'midnight: 2026 stops responding at 00:00');
+  check(hungDlg?.spec.text === content.ghost.midnight.tv.then && hungDlg.closed, 'midnight: the TV dialog becomes "2026 has closed." and closes (review-3 #6)', JSON.stringify(hungDlg?.spec.text));
+  check(!H.phoneDialogs.some(i => !i.to && /Let it go/.test((i.spec.buttons || []).join())), 'midnight: the phones\' [Let it go] is js/midnight.js\'s, not a ghost overlay (review-3 #5)');
   g.stop();
 }
 

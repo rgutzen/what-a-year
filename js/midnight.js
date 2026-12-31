@@ -6,8 +6,9 @@
 //            → the shared messages → "Welcome to our moment of shared reality."
 // Phone: phoneMidnight({room, pid, root, now, voice}) → {update(pub), tick()}
 //   Keeps the shared messages in localStorage as soon as they arrive, so they open at 00:00 by the
-//   phone's own clock even when the laptop is off, and after a reload. Opens: "it is 2027. we all
-//   agreed." → the phone's kept message → the shared messages, one per tap → the last line.
+//   phone's own clock even when the laptop is off, and after a reload. At 00:00 it first shows the ghost's
+//   last dialog, "2026 has stopped responding. [Let it go]" (STORY §4.5.6, H00a; review-3 #5); the tap opens:
+//   "it is 2027. we all agreed." → the phone's kept message → the shared messages, one per tap → the last line.
 //
 // The clock is Date.now() + window.WAY_CLOCK_OFFSET (ms), so a test can move both sides to 00:00.
 
@@ -19,6 +20,8 @@ export function midnightOf(t = clock()) {
 }
 const esc = s => String(s ?? '').replace(/[&<>"]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
 const LAST = 'Welcome to our moment of shared reality.';
+// H00a on the phone (content/ghost.js midnight.phone); the host sends the content's words in the broadcast.
+const HUNG = { title: '2026 (not responding)', text: '2026 has stopped responding.', buttons: ['Let it go'] };
 
 // ---------- host ----------
 export function hostMidnight({ state, content, stage, now = clock }) {
@@ -29,7 +32,8 @@ export function hostMidnight({ state, content, stage, now = clock }) {
     patch() {
       const st = store();
       if (!st || st.phase !== 'sealed') return {};
-      return { midnight: { at: at(), shared: (st.shared || []).map(m => ({ text: m.text })) } };
+      const d = content?.ghost?.midnight?.phone;
+      return { midnight: { at: at(), shared: (st.shared || []).map(m => ({ text: m.text })), ...(d ? { dialog: { title: d.title, text: d.text, buttons: d.buttons } } : {}) } };
     },
     async tick() {
       if (playing || state.midnightPlayed || now() < at() || !state.timeline || state.timeline.cursor < 0) return;
@@ -38,7 +42,8 @@ export function hostMidnight({ state, content, stage, now = clock }) {
         const st = store() || {}, truths = st.truths || [], msgs = (st.shared || []).map(m => ({ text: m.text, sigil: m.sigil || null }));
         const wait = ms => new Promise(r => setTimeout(r, ms));
         const show = (data, transition) => stage.show('midnight', { seg: 'midnight', year: '2027', truths: [], messages: [], counter: content?.voice?.['00:00']?.counter || 'slide 16 of 15', ...data }, 'wheel', 0.25, transition);
-        await show({ kicker: 'it is 2027. we all agreed.' }, 'eclipse'); await wait(8000);
+        // 9 s on "2027": the ghost's "2026 has stopped responding" dialog opens and fades in this time (ghost.js)
+        await show({ kicker: 'it is 2027. we all agreed.' }, 'eclipse'); await wait(9000);
         for (const t of truths) { await show({ kicker: 'by decision of this room', truths: [t] }, 'none'); await wait(5000); }
         if (msgs.length) { await show({ kicker: 'from all of us', messages: msgs }, 'none'); await wait(4000 + msgs.length * 1500); }
         await show({ kicker: LAST }, 'none');
@@ -53,7 +58,18 @@ export function phoneMidnight({ room, pid, root, now = clock, voice = {} }) {
   const load = () => { try { return JSON.parse(localStorage.getItem(key) || 'null'); } catch { return null; } };
   const saveIt = v => { try { localStorage.setItem(key, JSON.stringify(v)); } catch {} };
   const kept = () => { try { return JSON.parse(localStorage.getItem(`way:local:${room}:${pid}`) || '{}').midnight?.text || null; } catch { return null; } };
-  let shown = false;
+  let shown = false, hung = false;
+
+  // The ghost's last dialog: one button, no timeout; the tap opens the messages.
+  function letGo() {
+    if (hung || shown || !root) return;
+    hung = true;
+    const d = { ...HUNG, ...((load() || {}).dialog || {}) };
+    root.hidden = false;
+    root.innerHTML = `<div class="midnight-hung"><div class="dialog" data-state="hung"><b>${esc(d.title)}</b><p>${esc(d.text)}</p>`
+      + `<div class="buttons">${(d.buttons || ['Let it go']).map(b => `<button type="button" class="letgo">${esc(b)}</button>`).join('')}</div></div></div>`;
+    root.querySelectorAll('.letgo').forEach(b => b.addEventListener('click', () => { hung = false; open(); }));
+  }
 
   function open() {
     if (shown || !root) return;
@@ -76,13 +92,14 @@ export function phoneMidnight({ room, pid, root, now = clock, voice = {} }) {
     update(pub) {
       const m = pub?.midnight; if (!m) return;
       const cur = load();
-      if (!cur || JSON.stringify(cur.shared) !== JSON.stringify(m.shared) || cur.at !== m.at) saveIt({ at: m.at, shared: m.shared || [] });
+      if (!cur || JSON.stringify(cur.shared) !== JSON.stringify(m.shared) || cur.at !== m.at || JSON.stringify(cur.dialog) !== JSON.stringify(m.dialog)) saveIt({ at: m.at, shared: m.shared || [], dialog: m.dialog || null });
     },
     tick() {
       const m = load();
       const at = m?.at ?? (kept() ? midnightOf(now()) : null);
-      if (at && now() >= at) open();
+      if (at && now() >= at) letGo();
     },
     get open() { return shown; },
+    get hung() { return hung; },
   };
 }

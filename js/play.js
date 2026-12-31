@@ -213,6 +213,7 @@ window.WAY = {
   current: () => mounted.main ? { id: mounted.main.id, kind: mounted.main.kind } : null,
   stats: () => transport?.stats(),
   midnightOpen: () => !!mid?.open,
+  midnightHung: () => !!mid?.hung,   // the ghost's [Let it go] dialog is showing (H00a)
   cmd: (cmd, args) => conductor ? transport.send({ type: 'cmd', token: frag.token, cmd, args: args || {}, at: pub?.stepKey ?? null }) : null,
   forge: (cmd, args) => transport.send({ type: 'cmd', token: 'forged', cmd, args: args || {} }),
 };

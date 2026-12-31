@@ -377,8 +377,9 @@ const hostApi = {
   cancelAlert() { const a = state.view.alert; if (a) alertWaiters.get(a.id)?.(null); },
   vote: (options, o) => vote(options, o),
   // A random player not chosen before (all chosen: start over). Marks them chosen.
+  // Never the conductor's phone (STORY §4.5.2; review-3 #3): its overlay would hide the exorcise button.
   pickPlayer() {
-    const all = S.players(state).map(p => p.pid); if (!all.length) return null;
+    const all = S.players(state).map(p => p.pid).filter(p => p !== state.conductorPid); if (!all.length) return null;
     const chosen = (state.ghostChosen ||= []);
     let pool = all.filter(p => !chosen.includes(p)); if (!pool.length) { state.ghostChosen = []; pool = all; }
     const pid = pool[Math.floor(Math.random() * pool.length)]; state.ghostChosen.push(pid); save(); return pid;
@@ -412,6 +413,7 @@ async function onMessage(m) {
     }
   } else if (m.type === 'cmd') {
     if (m.token !== state.token) { log('cmd refused: bad token from', m.pid); save(); return; }
+    if (m.pid && state.conductorPid !== m.pid) { state.conductorPid = m.pid; save(); }   // the ghost never picks this phone
     await command(m.cmd, m.args || {}, false, m.at);
   }
   save();
@@ -461,10 +463,12 @@ async function next() {
 async function reveal(again = false) {
   if (!tl.started || tl.over) return;
   const r = rounds[tl.def.kind]; if (!r.reveal) return;
-  const ctx = makeCtx(), run = ctx.run;
+  const ctx = makeCtx(), run = ctx.run, item = tl.queue()?.current ?? null;
   if (state.view.revealed?.[run] && !again) return;
-  tl.mark('reveal', { run, item: tl.queue()?.current ?? null });
-  if ((await r.reveal(ctx)) === false) return;   // too early: nothing revealed, so nothing scored (reports/2c.md)
+  // Reveal first, then mark: a reveal that returns false (too early) neither marks nor fires the reveal
+  // hooks nor scores (reports/2c.md; review-3 #4). The ghost waits REVEAL_DELAY after the mark anyway.
+  if ((await r.reveal(ctx)) === false) { log('reveal refused (too early)', run); return; }
+  if (!again) tl.mark('reveal', { run, item });   // an override's re-reveal is not a new reveal
   if (r.score) S.setAwards(state, run, (await r.score(ctx)) || []);
   (state.view.revealed ||= {})[run] = true;
 }
