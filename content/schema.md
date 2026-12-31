@@ -7,6 +7,24 @@ runs the three-segment `DEMO` in `js/host.js`. Text is verbatim from
 `STORY.md`. Placeholders such as `[Name]`, `[k]`, `[n]` and `[answer]` stay
 in the strings, and round modules fill them.
 
+## Version 2 (SPECS §5, item 5a)
+
+- **TV = phone.** Wherever a phone input has a `prompt`, the segment's `tv` block holds the same string
+  (`test/content.mjs` lists the 13 pairs). Year items: the phone spec has no prompt; both screens show
+  `decks.year[].prompt`. Consensus: both show `question`.
+- **Short screens.** Prompts ≤ 15 words, TV and reveal lines ≤ 13, phone voice lines ≤ 12. The rest is in
+  `host` (the conductor's notes, spoken) and in `note` on year and consensus items (conductor only, after the
+  reveal; it may contain the answer).
+- **New fields:** `prophecy.tv.points` (the scoring in one line), `prophecy.tv.reveal`, `minute.tv.reveal`,
+  `descendants.tv.vote` / `tv.reveal` (short TV versions of lines the code used to take from `host`),
+  `red-returned.phone.count` and `red-returned.tv.prompt`, `phone.*.seconds` (≥ 60 on every input but join),
+  `thennow.phone.write.prompt`, `sealed.phone.predict.prompt`, `meta.onPhone`, `year.phone.guess.neverOn: 'all'`.
+- **Removed:** `red-asked.phone.count`, `red-asked.scoring`, `year.tv.item`, `year.phone.guess.prompt`.
+- **Ghost:** `titles.named = 'ghost of 2026'`, `titles.closed = 'ghost of 2026 (not responding)'`; every dialog
+  title that was "2026" now reads one of these.
+
+The examples below predate version 2 in places; `content/rounds.js` is the reference.
+
 ## Top level: `content/index.js`
 
 ```js
@@ -57,7 +75,7 @@ ghost of 2026, the engine, which is something else.
 |---|---|---|
 | `id`, `kind` | string | as in the table |
 | `label` | string | the slide label ("ROUND 7") |
-| `title` | string | "WHAT YEAR WAS THIS?" |
+| `title` | string | "WHAT YEAR?" |
 | `minutes` | number | the planned length (STORY §0) |
 | `section` | `'end'｜'past'｜'present'｜'future'｜'beginning'` | STORY §1.2 |
 | `w` | number 0–1 | the weirdness dial (DESIGN §4.3). Use one value; where DESIGN gives a range, use its upper end |
@@ -100,22 +118,22 @@ Strings are shortened with `…` here. The content files carry them in full.
 
 // red — #3 (phase 'ask') and #8 (phase 'reveal'); one module, two segments
 { id: 'red-asked', kind: 'red', phase: 'ask', label: 'ROUND 8', title: 'RED', minutes: 1, section: 'past', w: 0.3, mode: 'wheel',
-  tv: { prompt: 'In Italy, Spain and much of Latin America, red underwear …', after: 'The answer exists. You will see it later.' },
-  phone: { wearing: { kind: 'yesno', prompt: 'Are you wearing red underwear right now? Nobody will see your answer.' },
-           count: { kind: 'number', prompt: 'How many of the people playing are wearing red underwear?', min: 0, max: 'players' } },
-  host: ['We will not check. …'], fallback: 'at #8, everyone closes their eyes …' }
+  tv: { prompt: 'Are you wearing red underwear right now? Nobody will see your answer.', after: 'The answer exists. You will see it later.' },
+  phone: { wearing: { kind: 'yesno', prompt: 'Are you wearing red underwear right now? Nobody will see your answer.', seconds: 60 } },   // v2: only yes/no
+  host: ['In Italy, Spain and much of Latin America, red underwear …', 'We will not check. …'], fallback: 'at #8, everyone closes their eyes …' }
 { id: 'red-returned', kind: 'red', phase: 'reveal', from: 'red-asked', deps: ['red-asked'], label: 'ROUND 8, RETURNED', title: 'RED', minutes: 1,
   section: 'present', w: 0.6, mode: 'droste', transition: 'dive',
-  tv: { intro: 'A question from the beginning has found its answer.', answer: '[k] of [n] of you are wearing red underwear.' },
+  tv: { intro: 'A question from the beginning has found its answer.', prompt: 'How many of the people playing are wearing red underwear?', answer: '[k] of [n] of you are wearing red underwear.' },
+  phone: { count: { kind: 'number', prompt: 'How many of the people playing are wearing red underwear?', min: 0, max: 'players', seconds: 60 } },   // v2: the scored guess
   scoring: { ranks: [30, 14, 7] }, host: ['…'], fallback: 'the hands-up count from #3.' }
 
 // year — #4, item-heavy, group choice; items in decks.year
-{ id: 'year', kind: 'year', label: 'ROUND 7', title: 'WHAT YEAR WAS THIS?', minutes: 6, section: 'past', w: 0.35, mode: 'wheel',
-  droppable: true, repeatable: true, opener: 'P1', timer: 360, itemSeconds: 20,
+{ id: 'year', kind: 'year', label: 'ROUND 7', title: 'WHAT YEAR?', minutes: 6, section: 'past', w: 0.35, mode: 'wheel',
+  droppable: true, repeatable: true, opener: 'P1', timer: 360, itemSeconds: 60,
   items: [{ id: 'P1', cat: 'past' }, { id: 'S1', cat: 'scheduled' }, { id: 'U2', cat: 'unknowable' } /* all 19 */],
-  tv: { intro: 'Some of this has happened. Some hasn\'t happened yet. …' },
-  phone: { guess: { kind: 'number', prompt: 'What year?', era: true } },       // never: true is added for unknowable items
-  scoring: { ranks: [30, 14, 7], exact: 30, never: 30 }, host: ['Round 7. What year was this? …'], fallback: 'players call out years; …' }
+  tv: { intro: 'Every event has a year. Guess it.', official: 'The room has decided: [median].' },
+  phone: { guess: { kind: 'number', era: true, neverOn: 'all', never: 'Never', seconds: 60 } },   // v2: no prompt here: both screens show the item's prompt; Never on every item
+  scoring: { ranks: [30, 14, 7], exact: 30, never: 30 }, host: { intro: ['Round 7. What year? …'] }, fallback: 'players call out years; …' }
 
 // minute — #5 (run 1) and #13 (run 2, compares with run 1)
 { id: 'minute', kind: 'minute', run: 1, label: 'ROUND 6', title: 'HOW LONG IS A MINUTE?', minutes: 1.5, section: 'past', w: 0.4, mode: 'wheel',
@@ -189,7 +207,7 @@ fixed `answer`. It exists for item 1a and its test only.
 
 ```js
 decks.year = [   // STORY §4.1, all 19
-  { id: 'P1', cat: 'past', teaser: 'The ten days that never happened', opener: true,
+  { id: 'P1', cat: 'past', teaser: 'Ten days go missing', opener: true,
     prompt: 'Thursday the 4th of October was followed directly by Friday the 15th of October. …',
     answer: 1582, approx: false, reveal: 'For ten days nobody was born, …', source: 'en.wikipedia.org/wiki/Gregorian_calendar: "…"',
     counter: 'written in 2026 about 1582, for people in 2027' },

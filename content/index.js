@@ -12,6 +12,8 @@ export default {
     // Fixed clock times in STORY become tokens, because a fork shifts them. The host fills them with the
     // actual wall-clock time (HH:MM) at which the named segment started.
     tokens: { t3: 'red-asked', t5: 'minute', t8: 'red-returned' },
+    // v2: the TV's cue while a phone input is open (data.onPhone; the stage may use its own default).
+    onPhone: 'Answer on your phone.',
     // The only fixed clock times left are real ones: 20:00 (start), 00:00 (midnight).
   },
   segments,

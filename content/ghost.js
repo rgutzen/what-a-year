@@ -162,7 +162,7 @@ export const haunts = [
       "title": "System",
       "text": "One of these will not happen. Which one stays?",
       "buttons": [
-        "What year was this?",
+        "What year?",
         "Then / Now"
       ],
       "options": [
@@ -312,7 +312,7 @@ export const haunts = [
       "chaos",
       null
     ],
-    "kindText": "`chaos`: [Let the room decide] scores this item by the room's median, as a U item; the reveal reads \"Official, by decision of this room: [median]. The record said [year].\" and it joins the room's truths. [Keep the record] does nothing",
+    "kindText": "`chaos`: [Let the room decide] scores this item by the room's median, as a U item; the reveal reads \"The room has decided: [median]. The record said [year].\" and it joins the room's truths. [Keep the record] does nothing",
     "default": "spare",
     "on": false,
     "spare": true,
@@ -341,7 +341,7 @@ export const haunts = [
       ]
     },
     "flicker": {
-      "title": "2026",
+      "title": "ghost of 2026",
       "ms": 200
     },
     "op": "presence",
@@ -486,7 +486,7 @@ export const haunts = [
     },
     "where": "tv",
     "dialog": {
-      "title": "2026",
+      "title": "ghost of 2026",
       "text": "[n] people are drawing me. Most of you are close.",
       "buttons": [
         "OK"
@@ -513,7 +513,7 @@ export const haunts = [
     },
     "where": "tv",
     "dialog": {
-      "title": "2026",
+      "title": "ghost of 2026",
       "text": "[n] ghosts detected, not counting me. Remove ghosts?",
       "buttons": [
         "Later",
@@ -544,7 +544,7 @@ export const haunts = [
     },
     "where": "phone",
     "dialog": {
-      "title": "2026",
+      "title": "ghost of 2026",
       "text": "You're guessing who drew ghost [k]. I know. I'm not telling.",
       "buttons": [
         "Fine",
@@ -573,7 +573,7 @@ export const haunts = [
     },
     "where": "tv",
     "dialog": {
-      "title": "2026",
+      "title": "ghost of 2026",
       "text": "A question from [t3] has arrived. I kept it for you.",
       "buttons": [
         "Open",
@@ -603,7 +603,7 @@ export const haunts = [
     },
     "where": "phone",
     "dialog": {
-      "title": "2026",
+      "title": "ghost of 2026",
       "text": "For the record: I'm not wearing any. I'm a ghost.",
       "buttons": [
         "OK",
@@ -632,7 +632,7 @@ export const haunts = [
     },
     "where": "tv+phone",
     "dialog": {
-      "title": "2026",
+      "title": "ghost of 2026",
       "text": "The year is almost over. Shall I make it shorter still?",
       "buttons": [
         "Make it shorter",
@@ -651,7 +651,7 @@ export const haunts = [
       null
     ],
     "stage2": {
-      "title": "2026",
+      "title": "ghost of 2026",
       "text": "One of these will not happen. Which one stays?",
       "buttons": [
         "Consensus Reality",
@@ -687,7 +687,7 @@ export const haunts = [
     },
     "where": "tv",
     "dialog": {
-      "title": "2026",
+      "title": "ghost of 2026",
       "text": "Reality updated. 1 truth changed. I liked the old one.",
       "buttons": [
         "OK",
@@ -716,7 +716,7 @@ export const haunts = [
     },
     "where": "tv",
     "dialog": {
-      "title": "2026",
+      "title": "ghost of 2026",
       "text": "Reality updated. 2 truths changed. Old truths moved to Memories. That's where I live now.",
       "buttons": [
         "OK"
@@ -743,7 +743,7 @@ export const haunts = [
     },
     "where": "tv",
     "dialog": {
-      "title": "2026",
+      "title": "ghost of 2026",
       "text": "Storage almost full. Forget something to make room?",
       "buttons": [
         "Forget 2025",
@@ -772,7 +772,7 @@ export const haunts = [
     },
     "where": "tv",
     "dialog": {
-      "title": "2026",
+      "title": "ghost of 2026",
       "text": "You are now the authority on reality.",
       "buttons": [
         "Accept",
@@ -801,7 +801,7 @@ export const haunts = [
     },
     "where": "tv+phone",
     "dialog": {
-      "title": "2026",
+      "title": "ghost of 2026",
       "text": "The majority has been right all evening. Shall we hear the others?",
       "buttons": [
         "Hear the others",
@@ -839,7 +839,7 @@ export const haunts = [
     },
     "where": "tv+phone",
     "dialog": {
-      "title": "2026",
+      "title": "ghost of 2026",
       "text": "How long was I? Ask them again?",
       "buttons": [
         "Ask again",
@@ -877,7 +877,7 @@ export const haunts = [
     },
     "where": "tv",
     "dialog": {
-      "title": "2026",
+      "title": "ghost of 2026",
       "text": "New message from 2126. Sender: your descendants. They have never heard of me.",
       "buttons": [
         "Reply",
@@ -907,7 +907,7 @@ export const haunts = [
     },
     "where": "tv+phone",
     "dialog": {
-      "title": "2026",
+      "title": "ghost of 2026",
       "text": "May I add one?",
       "buttons": [
         "Add it",
@@ -945,7 +945,7 @@ export const haunts = [
     },
     "where": "tv+phone",
     "dialog": {
-      "title": "2026",
+      "title": "ghost of 2026",
       "text": "Read them from the winner down?",
       "buttons": [
         "Winner first",
@@ -983,7 +983,7 @@ export const haunts = [
     },
     "where": "tv",
     "dialog": {
-      "title": "2026",
+      "title": "ghost of 2026",
       "text": "The answer arrived 0.4 seconds before the question.",
       "buttons": [
         "Accept",
@@ -1012,7 +1012,7 @@ export const haunts = [
     },
     "where": "tv+phone",
     "dialog": {
-      "title": "2026",
+      "title": "ghost of 2026",
       "text": "The next answer is ready. The question isn't. Show the answer first?",
       "buttons": [
         "Answer first",
@@ -1050,7 +1050,7 @@ export const haunts = [
     },
     "where": "tv+phone",
     "dialog": {
-      "title": "2026",
+      "title": "ghost of 2026",
       "text": "I've answered enough questions for one year. Stop here?",
       "buttons": [
         "Stop here",
@@ -1085,7 +1085,7 @@ export const haunts = [
     },
     "where": "tv",
     "dialog": {
-      "title": "2026",
+      "title": "ghost of 2026",
       "text": "Causality restored. Sorry for any inconvenience.",
       "buttons": [
         "OK"
@@ -1112,7 +1112,7 @@ export const haunts = [
     },
     "where": "tv",
     "dialog": {
-      "title": "2026",
+      "title": "ghost of 2026",
       "text": "That card is not about me. I am not on holiday.",
       "buttons": [
         "OK"
@@ -1139,7 +1139,7 @@ export const haunts = [
     },
     "where": "tv",
     "dialog": {
-      "title": "2026",
+      "title": "ghost of 2026",
       "text": "Save until 31.12.2027? I won't be there.",
       "buttons": [
         "Save",
@@ -1169,7 +1169,7 @@ export const haunts = [
     },
     "where": "tv+phone",
     "dialog": {
-      "title": "2026",
+      "title": "ghost of 2026",
       "text": "May I seal one too?",
       "buttons": [
         "Let it",
@@ -1207,7 +1207,7 @@ export const haunts = [
     },
     "where": "tv",
     "dialog": {
-      "title": "2026",
+      "title": "ghost of 2026",
       "text": "Your minute has been updated. Previous version: [t5].",
       "buttons": [
         "Compare",
@@ -1235,7 +1235,7 @@ export const haunts = [
     },
     "where": "tv+phone",
     "dialog": {
-      "title": "2026",
+      "title": "ghost of 2026",
       "text": "This minute could have one more second. Shall it?",
       "buttons": [
         "Add a second",
@@ -1273,7 +1273,7 @@ export const haunts = [
     },
     "where": "tv+phone",
     "dialog": {
-      "title": "2026",
+      "title": "ghost of 2026",
       "text": "Before you go: one of the old years again?",
       "buttons": [
         "Ask it again",
@@ -1327,7 +1327,7 @@ export const haunts = [
     },
     "where": "tv",
     "dialog": {
-      "title": "2026",
+      "title": "ghost of 2026",
       "text": "Restart the year?",
       "buttons": [
         "Yes"
@@ -1354,7 +1354,7 @@ export const haunts = [
     },
     "where": "tv",
     "dialog": {
-      "title": "2026",
+      "title": "ghost of 2026",
       "text": "Everyone is in 2027 already. Nobody asked me.",
       "buttons": [
         "Sorry",
@@ -1384,7 +1384,7 @@ export const haunts = [
     },
     "where": "tv",
     "dialog": {
-      "title": "2026",
+      "title": "ghost of 2026",
       "text": "Restarted. This is not the year I meant.",
       "buttons": [
         "OK"
@@ -1431,27 +1431,27 @@ export const character = [
   {
     "phase": "revealed",
     "segments": "#7",
-    "titleBar": "System → 2026",
+    "titleBar": "System → ghost of 2026",
     "does": "Introduces itself on every screen at once (§4.5.5). Assumes every drawing is a portrait of it."
   },
   {
     "phase": "bargaining",
     "segments": "#8–13",
-    "titleBar": "2026",
+    "titleBar": "ghost of 2026",
     "does": "Asks to replay, to shorten the year, to add itself to rounds. Afraid of being forgotten by 2126."
   },
   {
     "phase": "letting go",
     "segments": "#14 → 00:00",
-    "titleBar": "2026, then 2026 (not responding)",
+    "titleBar": "ghost of 2026, then ghost of 2026 (not responding)",
     "does": "Silent in Midnight. Asks once to restart the year, and the restart lands in 2027. At 00:00 it stops responding."
   }
 ];
 
 export const titles = {
   "unnamed": "System",
-  "named": "2026",
-  "closed": "2026 (not responding)"
+  "named": "ghost of 2026",
+  "closed": "ghost of 2026 (not responding)"
 };
 
 export const flow = {
@@ -1528,7 +1528,7 @@ export const reveal = {
       ]
     },
     {
-      "title": "2026",
+      "title": "ghost of 2026",
       "text": "I am the ghost of 2026. I've been in your dialogs all evening. I'd like to stay a little past midnight.",
       "buttons": [
         "Hello",
@@ -1544,7 +1544,7 @@ export const reveal = {
 
 export const midnight = {
   "phone": {
-    "title": "2026 (not responding)",
+    "title": "ghost of 2026 (not responding)",
     "text": "2026 has stopped responding.",
     "buttons": [
       "Let it go"
@@ -1553,7 +1553,7 @@ export const midnight = {
     "timeout": null
   },
   "tv": {
-    "title": "2026 (not responding)",
+    "title": "ghost of 2026 (not responding)",
     "text": "2026 has stopped responding.",
     "buttons": [
       "Wait",
