@@ -5,7 +5,7 @@
 // An award is {pid, days, reason}. A round's score() returns a list of them for one run; the host
 // stores the list under the run key and replaces it when the run is scored again (ARCHITECTURE § 6).
 
-import { dayToDate } from './state.js';
+import { dayToDate, SCORE_YEAR } from './state.js';
 
 export const RANKS = [30, 14, 7];          // closest / second / third (STORY §2)
 export const EXACT = 30, NEVER = 30, MAJORITY = 21, EQUAL = 14, PER_VOTE = 7;
@@ -468,8 +468,9 @@ export function collectTruths(rounds) {
 // ---------- dates ----------
 
 export const date = days => dayToDate(days);
-// "14 October" (no year) for "[date] 2027"; the full date when it is not 2027.
-export function dateIn2027(days) {
-  const s = dayToDate(days);
-  return s.endsWith(' 2027') ? { short: s.slice(0, -5), year: 2027, full: s } : { short: s, year: +s.slice(-4), full: s };
+// "14 October" (no year) for "[date] 2026"; the full date when it is not in the score year.
+export function dateInScoreYear(days) {
+  const s = dayToDate(days), Y = String(SCORE_YEAR);
+  return s.endsWith(' ' + Y) ? { short: s.slice(0, -5), year: SCORE_YEAR, full: s } : { short: s, year: +s.slice(-4), full: s };
 }
+export const dateIn2027 = dateInScoreYear;   // old name, kept for callers

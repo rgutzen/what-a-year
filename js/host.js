@@ -51,7 +51,7 @@ export function rankClosest(values, target, awards = [30, 14, 7]) {
 const STUB_ROUNDS = {
   // #1 THE END: shows the final results first. One step; next ends it.
   end: {
-    start(ctx) { ctx.show('the-end', { label: ctx.seg.label, title: ctx.seg.title, players: ctx.players(), date: '31 December 2027' }); },
+    start(ctx) { ctx.show('the-end', { label: ctx.seg.label, title: ctx.seg.title, players: ctx.players(), date: '31 December 2026' }); },
     next() { return 'done'; },
   },
   // A closest-number round with a fixed answer: card → question (input open) → reveal → done.

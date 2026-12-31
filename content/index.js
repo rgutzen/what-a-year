@@ -8,7 +8,7 @@ import ghost, { haunts } from './ghost.js';
 
 export default {
   meta: {
-    title: 'What a Year', start: '2026-12-31T20:00', day0: '2027-01-01',
+    title: 'What a Year', start: '2026-12-31T20:00', day0: '2026-01-01',
     // Fixed clock times in STORY become tokens, because a fork shifts them. The host fills them with the
     // actual wall-clock time (HH:MM) at which the named segment started.
     tokens: { t3: 'red-asked', t5: 'minute', t8: 'red-returned' },

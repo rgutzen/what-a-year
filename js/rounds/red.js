@@ -40,20 +40,18 @@ const ask = {
       return;
     }
     if (st.phase === 'ask') {
-      // No reveal now: "The answer exists. You will see it later."
+      // No reveal and no "you will see it later" slide (user, 2026-12-31): the answers close, the round ends.
       ctx.close(st.wearing);
       st.phase = 'after';
-      await show(ctx, 'question', { prompt: ctx.seg.tv?.after ?? 'The answer exists. You will see it later.',
-        count: Object.keys(ctx.answers(st.wearing)).length, total: ctx.players().length });
-      return;
+      return 'done';
     }
     return 'done';
   },
   onItem(ctx, msg) {
     if (msg.input === ctx.store.wearing) ctx.update({ count: Object.keys(ctx.answers(msg.input)).length, total: ctx.players().length });
   },
-  // The conductor's "reveal" here only moves on to the "later" slide; nothing is scored at #3.
-  async reveal(ctx) { if (ctx.store.phase === 'ask') await ask.next(ctx); },
+  // Nothing is revealed or scored at #3; a "reveal" tap does nothing.
+  async reveal() { return false; },
   score() { return []; },
   end(ctx) { ctx.store.closedAt = ctx.now(); },
 };

@@ -137,7 +137,7 @@ console.log('— part 1: rules —');
   const cap = K.timeCapsule({ predictions: [{ pid: 'a', text: 't', confidence: 90 }] });
   ok(cap.predictions[0].ifTrue === 59 && cap.predictions[0].ifFalse === -37 && cap.openOn === '2027-12-31', 'time capsule carries the rule and both outcomes');
   ok(K.equalAwards(['a', 'b']).every(a => a.days === 14), 'equal awards +14');
-  ok(K.dateIn2027(0).full === '1 January 2027' && K.dateIn2027(365).full === '1 January 2028', 'dates: day 0 and day 365');
+  ok(K.dateInScoreYear(0).full === '1 January 2026' && K.dateInScoreYear(364).full === '31 December 2026' && K.dateInScoreYear(365).full === '1 January 2027', 'dates: day 0 = 1 January 2026, day 364 = tonight, day 365 = 2027 (user, 2026-12-31)');
 }
 
 console.log('— part 2: round modules against an in-memory host —');
@@ -235,7 +235,7 @@ const pidN = pid => +pid.slice(1);
 {
   const h = await makeHost(['end', 'prophecy', 'beginning']);
   await h.next();
-  ok(h.slide().archetype === 'the-end' && h.slide().data.date === '31 December 2027' && h.slide().data.players.length === 6, '#1: the final scoreboard first, everyone on 31 December 2027');
+  ok(h.slide().archetype === 'the-end' && h.slide().data.date === '31 December 2026' && h.slide().data.players.length === 6, '#1: the final scoreboard first, everyone on 31 December 2026 (tonight)');
   await h.next(); ok(h.slide().archetype === 'round-card', '#2: round card');
   await h.next(); await h.answerAll('vote-players', pid => ({ pid: pidN(pid) < 4 ? 'p1' : 'p2' }));
   ok(h.slide().data.count === 6, '#2: the live count follows the votes');
@@ -248,7 +248,7 @@ const pidN = pid => +pid.slice(1);
   await h.next();   // → beginning step 1
   ok(h.slide().archetype === 'beginning' && h.slide().data.rows[0].days >= h.slide().data.rows.at(-1).days, '#15 step 1: rows by days');
   await h.next(); ok(/The prophecy chose P5\. The year chose P5\./.test(h.slide().data.line) && h.slide().data.fulfilled, '#15 step 2: X, Y, and the prophecy fulfilled itself', h.slide().data);
-  await h.next(); ok(/P5 has lived until 31 January 2027\./.test(h.slide().data.line), '#15 step 3: [Y] has lived until [date] 2027', h.slide().data.line);
+  await h.next(); ok(/P5 has lived until 31 January 2026\./.test(h.slide().data.line), '#15 step 3: [Y] has lived until [date] 2026', h.slide().data.line);
   await h.next(); ok(h.dialogs.some(d => d.text === 'Restart the year?' && eq(d.buttons, ['Yes'])), '#15 step 4: "Restart the year? [Yes]"');
   await h.next(); ok(h.slide().archetype === 'the-end' && h.slide().data.loop, '#15: the loop to the opening slide');
   await h.next(); ok(h.slide().data.line === 'Welcome to our moment of shared reality.', '#15 step 5: the last line');
@@ -265,9 +265,8 @@ const pidN = pid => +pid.slice(1);
   ok(h.slide().data.prompt === h.open('yesno')[0].spec.prompt && h.slide().data.onPhone, 'v2 note 3: #3\'s TV shows the phone\'s own prompt and the phone cue', h.slide().data.prompt);
   ok(h.state.inputs[h.open('yesno')[0].id].soft && h.state.inputs[h.open('yesno')[0].id].until - Date.parse('2026-12-31T20:00:00') >= 60000, 'v2 note 1: the yes/no is soft with a guide of at least 60 s');
   await h.answerAll('yesno', pid => ({ yes: pidN(pid) < 2 }));
-  await h.next();
-  ok(/You will see it later|later/.test(h.slide().data.prompt) && Object.keys(h.state.awards).length === 0 && h.open().length === 0, '#3: no reveal and no score now; the yes/no is closed', h.slide().data.prompt);
-  await h.next();   // → #8
+  await h.next();   // the yes/no closes and #3 ends: no reveal, no score, no "you will see it later" slide (user, 2026-12-31) → #8
+  ok(Object.keys(h.state.awards).length === 0 && h.open().length === 0 && !/later/i.test(h.slide().data.prompt || ''), '#3: no reveal, no score, no "later" slide; the yes/no is closed', h.slide().data.prompt);
   ok(h.slide().archetype === 'returned' && h.slide().data.prompt === returned.tv?.intro, '#8: the returned slide, the question nested');
   await h.next();   // #8 asks the count now
   const cnt = h.open('number')[0], want = returned.phone?.count?.prompt ?? asked.phone?.count?.prompt;
@@ -284,8 +283,8 @@ const pidN = pid => +pid.slice(1);
 // #4 Round 7: opener, group choice, ranks, exact, median, Never, chaos room-median, skip, rewind replay
 {
   const h = await makeHost(['red-asked', 'year', 'minute']);
-  await h.next(); await h.next(); await h.next();   // red: card, ask, after
-  await h.next();                                 // → year card
+  await h.next(); await h.next();                 // red: card, ask
+  await h.next();                                 // the yes/no closes, red ends (no "later" slide) → year card
   ok(h.slide().archetype === 'round-card', '#4: round card');
   await h.next();
   ok(h.tl.queue().current === 'P1' && h.open('number')[0].spec.era && h.open('number')[0].spec.never, '#4: P1 opens, BCE/CE on; v2 note 4: Never on every item');

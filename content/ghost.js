@@ -39,9 +39,9 @@ export const haunts = [
       null
     ],
     "kindText": "presence",
-    "default": "on",
-    "on": true,
-    "spare": false,
+    "default": "spare",
+    "on": false,
+    "spare": true,
     "3d": "open"
   },
   {
@@ -70,9 +70,9 @@ export const haunts = [
     ],
     "private": true,
     "kindText": "presence: both close",
-    "default": "on",
-    "on": true,
-    "spare": false,
+    "default": "spare",
+    "on": false,
+    "spare": true,
     "3d": "open"
   },
   {
@@ -99,9 +99,9 @@ export const haunts = [
       null
     ],
     "kindText": "presence",
-    "default": "on",
-    "on": true,
-    "spare": false,
+    "default": "spare",
+    "on": false,
+    "spare": true,
     "3d": "open"
   },
   {
@@ -125,9 +125,9 @@ export const haunts = [
       null
     ],
     "kindText": "presence; the ghost's first \"I\"",
-    "default": "on",
-    "on": true,
-    "spare": false,
+    "default": "spare",
+    "on": false,
+    "spare": true,
     "3d": "open"
   },
   {
@@ -173,9 +173,9 @@ export const haunts = [
     },
     "where2": "tv+all",
     "kindText": "`fork` of #4 and #6: [Shorten it] opens the room vote; the winner plays now, in #4's slot, and the loser is dropped. [Keep all of it] does nothing",
-    "default": "on",
-    "on": true,
-    "spare": false,
+    "default": "spare",
+    "on": false,
+    "spare": true,
     "3d": "open",
     "guard": {
       "precondition": "#3 played; neither #4 nor #6 started",
@@ -268,9 +268,9 @@ export const haunts = [
       null
     ],
     "kindText": "`skip`: [Close them] ends Round 7 after this item; [Keep counting] does nothing",
-    "default": "on",
-    "on": true,
-    "spare": false,
+    "default": "spare",
+    "on": false,
+    "spare": true,
     "3d": "open",
     "guard": {
       "precondition": "in Round 7; at least two unplayed items remain",
@@ -1337,7 +1337,7 @@ export const haunts = [
     "buttons": [
       null
     ],
-    "kindText": "presence; the host's tap on the conductor phone advances to the loop slide, as in §3 #15. The ghost means 2026; the wheel lands on 31 December 2027",
+    "kindText": "presence; the host's tap on the conductor phone advances to the loop slide, as in §3 #15. The ghost means 2026; the wheel lands on 31 December 2026, tonight",
     "default": "on",
     "on": true,
     "spare": false,
@@ -1346,7 +1346,7 @@ export const haunts = [
   {
     "id": "H15b",
     "seg": "beginning",
-    "when": "step 1, as every sigil reaches 2027",
+    "when": "step 1, as every sigil reaches its date",
     "at": {
       "event": "step",
       "seg": "beginning",
@@ -1355,7 +1355,7 @@ export const haunts = [
     "where": "tv",
     "dialog": {
       "title": "ghost of 2026",
-      "text": "Everyone is in 2027 already. Nobody asked me.",
+      "text": "Nobody got to the end of me. Good.",
       "buttons": [
         "Sorry",
         "Sorry"

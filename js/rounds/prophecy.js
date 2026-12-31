@@ -49,7 +49,7 @@ const mod = {
     await show(ctx, 'question', {
       prompt: ctx.seg.tv?.prompt, options: options.map(o => o.label),
       tally: Object.fromEntries(options.map(o => [o.label, o.pids])),
-      bars: options, chosen: res.chosen.map(p => ({ ...playerRow(ctx, p), date: '31 January 2027', days: sc(ctx).chosen ?? 30 })),
+      bars: options, chosen: res.chosen.map(p => ({ ...playerRow(ctx, p), date: '31 January 2026', days: sc(ctx).chosen ?? 30 })),
       line: res.chosen.length ? fill(ctx.seg.tv?.reveal ?? ctx.seg.host?.reveal?.[0] ?? 'The room has spoken. [Name] starts on the 31st of January.', { Name: names }) : '',
       revealed: true,
     }, { transition: 'eclipse' });

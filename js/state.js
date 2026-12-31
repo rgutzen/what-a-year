@@ -105,7 +105,7 @@ export function setAwards(s, run, list) { s.awards[run] = list.filter(a => a && 
 export function addManual(s, { pid, days, reason = 'manual', run = null }, now = Date.now()) {
   s.manual.push({ pid, days: Math.round(days), reason, run, t: now });
 }
-// Days per player, every joined player starting at 0 (1 January 2027).
+// Days per player, every joined player starting at 0 (1 January 2026, SCORE_YEAR).
 export function scores(s) {
   const out = Object.fromEntries(Object.keys(s.players).map(p => [p, 0]));
   for (const list of Object.values(s.awards)) for (const a of list) if (a.pid in out) out[a.pid] += a.days;
@@ -113,9 +113,12 @@ export function scores(s) {
   return out;
 }
 
-// Day n as a date string: day 0 = 1 January 2027 (STORY §2); 365 and beyond read 2028.
+// Scores run through the year that ends tonight (user, 2026-12-31): day 0 = 1 January 2026,
+// day 364 = 31 December 2026 (tonight); 365 and beyond read 2027, "ahead of time".
+export const SCORE_YEAR = 2026;
+// Day n as a date string (STORY §2).
 export function dayToDate(n) {
-  const d = new Date(Date.UTC(2027, 0, 1 + Math.round(n)));
+  const d = new Date(Date.UTC(SCORE_YEAR, 0, 1 + Math.round(n)));
   return d.toLocaleDateString('en-GB', { day: 'numeric', month: 'long', year: 'numeric', timeZone: 'UTC' });
 }
 

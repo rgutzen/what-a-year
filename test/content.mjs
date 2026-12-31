@@ -1,7 +1,7 @@
 // test/content.mjs — item 2a: the content in content/*.js against STORY.md and content/schema.md.
 //   node test/content.mjs
 // Checks: counts (19 year items, 9 Consensus questions, 50 oracle cards, 15 voice rows + 00:00, 44 haunt
-// points with 14 offers, 38 on, 5 spare), schema shape of every segment/item/haunt, that the text is
+// points with 14 offers, 32 on, 11 spare), schema shape of every segment/item/haunt, that the text is
 // verbatim (every quoted string and table cell of STORY §3, §4.1–4.5 occurs in the content, and every
 // haunt-point id of §4.5 and §4.4 is in content/ghost.js), that fixed clock times became tokens, and that
 // retired ids do not appear.
@@ -135,7 +135,9 @@ console.log('ghost (STORY §4.5)');
   ok('ids are unique', idSet.size === 44);
   const offers = hs.filter(h => h.op && h.op !== 'presence');
   ok('14 offers: 2 fork, 2 rewind, 2 skip, 8 chaos', offers.length === 14 && ['fork', 'rewind', 'skip', 'chaos'].map(o => offers.filter(h => h.op === o).length).join() === '2,2,2,8', offers.map(h => h.id + ':' + h.op).join());
-  ok('38 on, 5 spare, one silence (H14)', hs.filter(h => h.on).length === 38 && hs.filter(h => h.spare).length === 5 && hs.filter(h => !h.on && !h.spare).map(h => h.id).join() === 'H14');
+  ok('32 on, 11 spare, one silence (H14): the quiet start (user, 2026-12-31)', hs.filter(h => h.on).length === 32 && hs.filter(h => h.spare).length === 11 && hs.filter(h => !h.on && !h.spare).map(h => h.id).join() === 'H14');
+  { const early = hs.filter(h => h.on && ['end', 'prophecy', 'red-asked'].includes(h.seg)).map(h => h.id);
+    ok('quiet start: no ghost dialog in #1–#3; the first fork comes after the ghost reveals itself', early.length === 0 && hs.filter(h => h.on && h.op === 'fork').every(h => ['red-returned', 'consensus', 'descendants', 'oracle'].includes(h.seg)), early.join()); }
   ok('every row has 3d state "open"', hs.every(h => h['3d'] === 'open'));
   ok('every row but H14 has a trigger `at` with a segment of the running order', hs.every(h => h.id === 'H14' ? h.at === null : (h.at && h.at.event && (h.at.seg ? segs.some(s => s.id === h.at.seg) : h.at.event === 'join' || h.at.event === 'clock'))));
   ok('where is tv | phone | tv+phone | tv+all', hs.every(h => h.id === 'H14' ? h.where === null : ['tv', 'phone', 'tv+phone', 'tv+all'].includes(h.where)));
@@ -223,7 +225,7 @@ console.log('version 2 screen rules (SPECS §5, item 5a)');
   ok('red-asked.phone holds only `wearing` (yes/no); red-returned.phone.count is the number guess, scored there', Object.keys(seg('red-asked').phone).join() === 'wearing' && seg('red-asked').phone.wearing.kind === 'yesno' && seg('red-returned').phone?.count?.kind === 'number' && seg('red-returned').phone.count.max === 'players' && seg('red-returned').scoring.ranks.join() === '30,14,7');
   // scoring intro
   const pts = seg('prophecy').tv.points;
-  ok('prophecy.tv.points: one short line on the scoring in days', typeof pts === 'string' && /days/.test(pts) && /1 January 2027/.test(pts) && words(pts) <= 13, pts);
+  ok('prophecy.tv.points: one short line on the scoring in days', typeof pts === 'string' && /days/.test(pts) && /1 January 2026/.test(pts) && words(pts) <= 13, pts);
   ok('the scoring explanation is in the Prophecy\'s host notes', (seg('prophecy').host.intro || []).some(l => /score in days/.test(l)));
   // ghost name
   const g = content.ghost;

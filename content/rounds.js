@@ -14,21 +14,21 @@ export const segments = [
     scoring: { start: 0 },
     host: [
       'Good evening, and welcome to the end. This is the final scoreboard.',
-      'As you can see, all of you finish on the 31st of December 2027. Tonight only decides the order.',
+      'As you can see, all of you finish on the 31st of December 2026. That\'s tonight. The game only decides the order.',
       'Nothing physical happens at midnight. The Earth crosses no line, and an orbit has no starting point. We just all agree that a year has ended. This quiz works the same way: whatever this room agrees on is true.',
     ],
     fallback: 'the host speaks the lines; players keep score on paper.' },
 
   // 2 · Round 9: The Prophecy
   { id: 'prophecy', kind: 'prophecy', label: 'ROUND 9', title: 'THE PROPHECY', minutes: 1.5, section: 'end', w: 0.2, mode: 'wheel',
-    tv: { prompt: 'Who will win tonight?', points: 'You score in days. Everyone starts on 1 January 2027.', reveal: '[Name] starts on 31 January.' },
+    tv: { prompt: 'Who will win tonight?', points: 'You score in days. Everyone starts on 1 January 2026.', reveal: '[Name] starts on 31 January.' },
     phone: { vote: { kind: 'vote-players', prompt: 'Who will win tonight?', self: true, seconds: 60 } },
     scoring: { chosen: 30, believer: 7 },
-    reveal: { sigilTo: '2027-01-31' },
+    reveal: { sigilTo: '2026-01-31' },
     host: {
       intro: [
         'Before anything happens, we decide how it ends.',
-        'You score in days. You all start on the 1st of January 2027, and every good answer moves you forward. Whoever gets furthest into 2027 before it has even started wins.',
+        'You score in days. You all start on the 1st of January 2026, and every good answer moves you forward through the year. Whoever gets furthest wins.',
         'First points: whoever the room picks gets a month, and everyone who picked them gets a week. Voting for yourself is allowed.',
       ],
       reveal: ['[Name] starts on the 31st of January. A prophecy is only a head start.'],
@@ -38,7 +38,7 @@ export const segments = [
 
   // 3 · Round 8: Red, asked
   { id: 'red-asked', kind: 'red', phase: 'ask', label: 'ROUND 8', title: 'RED', minutes: 1, section: 'past', w: 0.3, mode: 'wheel',
-    tv: { prompt: 'Are you wearing red underwear right now? Nobody will see your answer.', after: 'You\'ll see the answer later.' },
+    tv: { prompt: 'Are you wearing red underwear right now? Nobody will see your answer.' },
     phone: {
       wearing: { kind: 'yesno', prompt: 'Are you wearing red underwear right now? Nobody will see your answer.', seconds: 60 },
     },
@@ -234,12 +234,12 @@ export const segments = [
   { id: 'beginning', kind: 'beginning', label: 'THE BEGINNING', title: 'THE BEGINNING', minutes: 2, section: 'beginning', w: 1.0, mode: 'wheel',
     fixed: true, deps: ['prophecy'], transition: 'surface',
     tv: {
-      steps: ['THE BEGINNING', 'The prophecy chose [X]. The year chose [Y].', '[Y] has lived until [date] 2027.', 'Restart the year? [Yes]', 'Welcome to our moment of shared reality.'],
+      steps: ['THE BEGINNING', 'The prophecy chose [X]. The year chose [Y].', '[Y] has lived until [date] 2026.', 'Restart the year? [Yes]', 'Welcome to our moment of shared reality.'],
       fulfilled: 'The prophecy fulfilled itself.',
     },
     host: [
       'We began at the end, so we finish at the beginning.',
-      '[Y], you got furthest into a year that hasn\'t started yet. Your prize is a job: on the 31st of December 2027 you open the predictions and read them to us.',
+      '[Y], you got furthest through 2026. Your prize is a job: on the 31st of December 2027 you open the predictions and read them to us.',
       'In a few hours we\'ll all agree that it\'s 2027, and then it will be. Thanks for deciding it with me.',
       'Welcome to our moment of shared reality.',
     ],

@@ -14,6 +14,9 @@
 // the reveal set piece (title bar → "2026"), and midnight.
 
 import content from '../content/index.js';
+// The engine tests use haunts that tonight's schedule keeps quiet (user, 2026-12-31: the ghost waits a few
+// slides before its first dialog); switch them on here so their mechanics stay tested. content.mjs checks the schedule.
+for (const h of content.haunts) if (['H1a', 'H1b', 'H2a', 'H3a', 'H3b', 'H4c'].includes(h.id)) h.on = true;
 import { Timeline, createData, apply as applyOp, checkOrder } from '../js/timeline.js';
 import { createGhost } from '../js/ghost.js';
 

@@ -18,6 +18,7 @@ const argv = process.argv.slice(2);
 const N = +(argv.find(a => a.startsWith('--n='))?.slice(4) || 15);
 const PNG = 'data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mP8z8BQDwAEhQGAhKmMIQAAAABJRU5ErkJggg==';
 const SHOTS = argv.find(a => a.startsWith('--shots='))?.slice(8) || null;
+const eq2 = (a, b) => JSON.stringify([...a].sort()) === JSON.stringify([...b].sort());
 const KEEP = { 'year': 'year', 'thennow': 'year', 'consensus': 'consensus', 'descendants': 'consensus' };
 
 if (SHOTS) fs.mkdirSync(SHOTS, { recursive: true });
@@ -153,12 +154,12 @@ try {
   console.log('visited:', visited.join(' → '));
   console.log('ops:', tl.hist.join(' | '));
   check(visited[0] === 'end' && visited.includes('beginning'), 'the evening runs from THE END to THE BEGINNING');
-  check(tl.dropped.includes('thennow') && tl.dropped.includes('descendants') && !visited.includes('thennow') && !visited.includes('descendants'), 'two ghost forks: Then/Now and Descendants dropped by the room, never entered', tl.dropped.join());
+  check(eq2(tl.dropped, ['descendants']) && visited.includes('thennow') && visited.includes('year') && !visited.includes('descendants'), 'one ghost fork tonight (quiet start): the room dropped Descendants; Year and Then/Now both played', tl.dropped.join());
   check(tl.hist.some(h => h.startsWith('rewind')) && visited.some(v => v.startsWith('consensus')), 'the ghost rewind replayed C2', tl.hist.filter(h => h.startsWith('rewind')).join());
   const sc = await H(() => window.WAY.broadcast().scores);
   const days = Object.values(sc);
   const pr = await H(() => ({ n: window.WAY.timeline.history().filter(x => x.ev === 'reveal' && x.seg === 'prophecy').length, h2a: window.WAY.state().ghost.fired.includes('H2a') }));
-  check(pr.n === 1 && pr.h2a, 'the real Prophecy reveal is marked once and H2a fires then', JSON.stringify(pr));
+  check(pr.n === 1 && !pr.h2a, 'the real Prophecy reveal is marked once; H2a stays quiet (the ghost waits until Round 7)', JSON.stringify(pr));
   const gh = await H(() => { const s = window.WAY.state(); return { cpid: s.conductorPid, picked: (s.ghost.results || []).map(r => r.pid).filter(Boolean), to: Object.values(s.inputs).filter(i => i.owner === 'ghost' && i.to).flatMap(i => i.to) }; });
   check(gh.cpid === condPid && gh.picked.length >= 3 && !gh.picked.includes(condPid) && !gh.to.includes(condPid), 'the ghost never picks the conductor\'s phone (review-3 #3)', `${gh.picked.length} offers, ${gh.to.length} one-phone dialogs`);
   check(days.length === N && days.every(d => d > 0) && new Set(days).size > 1, 'every player scored days, and the scores differ', `min ${Math.min(...days)}, max ${Math.max(...days)}`);
@@ -177,7 +178,7 @@ try {
   check(!v2.condInput, 'v2 note 2: the conductor phone never showed an input');
   { const pg = await H(() => window.WAY.progress());
     const st = Object.fromEntries(pg.segments.map(x => [x.id, x.state]));
-    check(st.thennow === 'dropped' && st.descendants === 'dropped' && st['consensus~1'] === 'done' && ['current', 'done'].includes(st.beginning) && st.end === 'done' && pg.segments.every(x => x.label != null && x.title != null),
+    check(st.thennow === 'done' && st.descendants === 'dropped' && st['consensus~1'] === 'done' && ['current', 'done'].includes(st.beginning) && st.end === 'done' && pg.segments.every(x => x.label != null && x.title != null),
       'v2 note 9: stage.progress data: dropped segments in place, the replay, the current segment', pg.segments.map(x => `${x.id}:${x.state}`).join(' ')); }
   { // v2 note 10: every segment that awarded days was followed by the scoreboard step (except before THE BEGINNING)
     const aw = await H(() => { const s = window.WAY.state(), tl = window.WAY.timeline; const out = {};
