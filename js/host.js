@@ -247,9 +247,19 @@ async function render() {
   else if (state.view.slide) { const v = state.view.slide; await stage.show(v.archetype, v.data, v.mode, v.w, null); }
   else await round.start?.(ctx);
 }
+// The wifi for the opening slide: entered in ⚙, kept in this browser only (never in the repo, never sent to phones).
+const WIFI_KEY = 'way:wifi';
+const getWifi = () => { try { const w = JSON.parse(localStorage.getItem(WIFI_KEY) || 'null'); return w?.ssid ? w : null; } catch { return null; } };
+// The standard wifi QR payload (WIFI:T:…;S:…;P:…;;); \ ; , : " are escaped with a backslash.
+export function wifiPayload({ ssid, pass = '', type = 'WPA', hidden = false }) {
+  const e = v => String(v).replace(/([\\;,:"])/g, '\\$1');
+  return `WIFI:T:${pass ? type : 'nopass'};S:${e(ssid)};${pass ? `P:${e(pass)};` : ''}${hidden ? 'H:true;' : ''};`;
+}
 function showLobby() {
-  const data = { title: content.meta?.title || 'WHAT A YEAR', prompt: 'Join on your phone.', url: playerUrl(), qr: qrSvg(playerUrl()), players: publicPlayers() };
-  state.view.slide = { archetype: 'threshold', data: { ...data, qr: null }, mode: 'wheel', w: 0.05 };
+  const wifi = getWifi();
+  const data = { title: content.meta?.title || 'WHAT A YEAR', prompt: 'Join on your phone.', url: playerUrl(), qr: qrSvg(playerUrl()), players: publicPlayers(),
+    ...(wifi ? { qrWifi: qrSvg(wifiPayload(wifi)), wifiName: wifi.ssid, wifiPass: wifi.showPass === false ? '' : wifi.pass } : {}) };
+  state.view.slide = { archetype: 'threshold', data: { ...data, qr: null, qrWifi: null, wifiPass: null }, mode: 'wheel', w: 0.05 };
   return stage.show('threshold', data, 'wheel', 0.05, null);
 }
 const publicPlayers = () => S.players(state).map(p => ({ pid: p.pid, name: p.name, sigil: p.sigil }));
@@ -686,8 +696,25 @@ function mountSettings() {
       <div class="qr small">${qrSvg(conductorUrl())}</div>
       <p><a href="${esc(conductorUrl())}" target="_blank">conductor link</a> · <a href="${esc(playerUrl())}" target="_blank">player link</a></p>
       <div class="oracle-settings"></div>
+      <fieldset class="wifi"><legend>Wifi QR on the opening slide (stored on this computer only)</legend>
+        <label>network name <input class="w-ssid" autocomplete="off" style="width:14em"></label><br>
+        <label>password <input class="w-pass" type="password" autocomplete="off" style="width:14em"></label><br>
+        <label><input class="w-show" type="checkbox" checked> show the password as text under the QR</label><br>
+        <button class="w-save">save wifi</button> <button class="w-clear">remove</button> <span class="w-state"></span>
+      </fieldset>
       <p><button class="newgame">New game (clears everything)</button> <button class="export">Export state</button></p>`;
     oracle.mountSettings?.($('.oracle-settings', body));
+    const w = getWifi();
+    $('.w-ssid', body).value = w?.ssid || ''; $('.w-show', body).checked = w ? w.showPass !== false : true;
+    $('.w-state', body).textContent = w ? `saved: ${w.ssid}` : 'none';
+    const relobby = () => { if (!tl.started) showLobby(); };
+    $('.w-save', body).onclick = () => {
+      const ssid = $('.w-ssid', body).value.trim(), pass = $('.w-pass', body).value || w?.pass || '';
+      if (!ssid) return;
+      localStorage.setItem(WIFI_KEY, JSON.stringify({ ssid, pass, type: 'WPA', showPass: $('.w-show', body).checked }));
+      $('.w-pass', body).value = ''; draw(); relobby();
+    };
+    $('.w-clear', body).onclick = () => { localStorage.removeItem(WIFI_KEY); draw(); relobby(); };
     $('.newgame', body).onclick = () => { if (confirm('Start a new game? All answers on this laptop are lost.')) command('new-game', {}, true); };
     $('.export', body).onclick = () => {
       const a = document.createElement('a');

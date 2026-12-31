@@ -107,8 +107,16 @@ html, body { background: #07040d; }
 .prophecy-planet b { position: absolute; left: 50%; top: -5px; width: 10px; height: 10px; margin-left: -5px; border-radius: 50%; background: var(--teal); box-shadow: 0 0 10px var(--teal); }
 
 /* ---------- archetypes ---------- */
-.qr { width: 172px; height: 172px; margin: 26px auto 0; padding: 8px; background: var(--bone); border-radius: 8px; box-shadow: 0 0 0 3px rgba(217,164,65,.5), 0 10px 40px rgba(0,0,0,.5); }
+.qr { width: 230px; height: 230px; margin: 26px auto 0; padding: 8px; background: var(--bone); border-radius: 8px; box-shadow: 0 0 0 3px rgba(217,164,65,.5), 0 10px 40px rgba(0,0,0,.5); }
 .qr svg { display: block; width: 100%; height: 100%; }
+/* the opening slide with a wifi QR beside the join QR (the join QR stays the larger one) */
+.qrs { display: flex; gap: 56px; justify-content: center; align-items: flex-end; margin-top: 22px; }
+.qrs figure { margin: 0; text-align: center; }
+.qrs .qr { margin: 0 auto; }
+.qrs .qr.small { width: 150px; height: 150px; }
+.qrs figcaption { margin-top: 12px; font: italic 20px/1.3 var(--display); color: var(--bone); }
+.qrs figcaption b { font-style: normal; letter-spacing: .14em; color: var(--ochre); font-size: 17px; }
+.qrs .pw { font: 16px/1.4 var(--body); font-style: normal; letter-spacing: .06em; font-variant-numeric: tabular-nums; opacity: .85; }
 .round-num { width: 260px; height: 260px; margin: 0 auto 10px; }
 .round-num svg { width: 100%; height: 100%; }
 .spin30 { transform-origin: 100px 100px; animation: spin 30s linear infinite; }

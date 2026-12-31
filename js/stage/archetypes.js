@@ -183,7 +183,10 @@ export const ARCHETYPES = {
     const ps = d.players || [], n = Math.max(ps.length, 9);
     const url = String(d.url || '').replace(/^https?:\/\//, '').replace(/#.*$/, '').replace(/index\.html$/, '').replace(/\/$/, '');
     return `<div class="center"><div><div class="kicker">${esc(d.prompt || 'draw yourself in')}${url ? ' · ' + esc(url) : ''}</div><h1 class="sheen">${tx(d.title || 'WHAT A YEAR')}</h1>`
-      + (d.qr ? `<div class="qr">${d.qr}</div>` : '') + `</div></div>`
+      + (d.qr && d.qrWifi
+        ? `<div class="qrs"><figure class="qr-wifi"><div class="qr small">${d.qrWifi}</div><figcaption><b>1 · wifi</b>${d.wifiName ? `<br>${esc(d.wifiName)}` : ''}${d.wifiPass ? `<br><span class="pw">${esc(d.wifiPass)}</span>` : ''}</figcaption></figure>`
+          + `<figure class="qr-join"><div class="qr">${d.qr}</div><figcaption><b>2 · join</b></figcaption></figure></div>`
+        : (d.qr ? `<div class="qr">${d.qr}</div>` : '')) + `</div></div>`
       + ps.map((p, i) => { const a = i / n * TAU - Math.PI / 2; return sg(env, p.pid, CX + Math.cos(a) * 500, CY + Math.sin(a) * 290, { name: true, size: 60 }); }).join('');
   },
 

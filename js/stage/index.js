@@ -71,7 +71,7 @@ export async function createStage(root, { joinUrl = '', qr = '', content = {}, s
   let mem = { past: [], segMem: {}, truths: [], prophecy: null, sigils: {}, section: 0 };
   try { const m = JSON.parse(storage?.getItem(KEY) || 'null'); if (m && Array.isArray(m.past)) mem = { ...mem, ...m }; } catch { /* a broken store starts fresh */ }
   try { for (let i = 0; i < (storage?.length || 0); i++) { const k = storage.key(i); if (k && k.startsWith('way:stage:') && k !== KEY) storage.removeItem(k); } } catch { /* ignore */ }
-  const strip = e => e && ({ archetype: e.archetype, mode: e.mode, w: e.w, seg: e.seg, t: e.t, data: JSON.parse(JSON.stringify(e.data || {}, (k, v) => k === 'qr' || (k === 'img' && typeof v === 'string' && v.length > 2048) ? undefined : v)) });
+  const strip = e => e && ({ archetype: e.archetype, mode: e.mode, w: e.w, seg: e.seg, t: e.t, data: JSON.parse(JSON.stringify(e.data || {}, (k, v) => k === 'qr' || k === 'qrWifi' || k === 'wifiPass' || (k === 'img' && typeof v === 'string' && v.length > 2048) ? undefined : v)) });
   let saveTimer = null;
   const persist = () => {
     clearTimeout(saveTimer);
