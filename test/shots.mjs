@@ -124,6 +124,16 @@ try {
   check(m.counter === 'this slide lasts one minute · according to you', 'stage.counter: the lying counter changes in place');
   await page.screenshot({ path: path.join(OUT, 'mech-question-update.png') });
 
+  // the oracle answer may run to 100 words (user, 2026-12-31): the wide card must hold it
+  const longFits = await page.evaluate(async () => {
+    await SHOW('oracle-card', { seg: 'oracle', label: 'ROUND 1', title: 'THE ORACLE', question: 'Will I finally learn to cook this year?', card: { name: 'The Kitchen Out of Time', answer: 'You will learn to cook, but not in the order you expect. First you will burn rice on a Tuesday in March, then you will make one perfect omelette by accident and spend the summer failing to repeat it. Your great-grandmother is laughing at this from 1951 and also from 2126, which is the same place for her. By December the kitchen will smell of something you invented and cannot name. Name it after tonight. Midnight is a convention; garlic is not. Begin with garlic.' } }, 'droste', .85, 'none');
+    await new Promise(r => setTimeout(r, 5200));
+    const p = document.querySelector('.now .card.long .face p'), f = p && p.closest('.face');
+    return !!p && p.getBoundingClientRect().bottom <= f.getBoundingClientRect().bottom + 1 && p.getBoundingClientRect().right <= f.getBoundingClientRect().right + 1;
+  });
+  await page.screenshot({ path: path.join(OUT, 'oracle-long.png') });
+  check(longFits, 'oracle card: a ~95-word answer fits inside the wide card');
+
   // ---------- 3 · the System dialog and its title-bar states (STORY §4.5.1) ----------
   const d = await page.evaluate(async () => {
     const S = window.WAY.stage, r = {};

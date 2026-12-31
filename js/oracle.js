@@ -18,10 +18,10 @@ export const KEY_STORAGE = 'way:mistral-key';
 export const MODEL_STORAGE = 'way:mistral-model';
 export const DEFAULT_MODEL = 'mistral-medium-latest';
 export const ENDPOINT = 'https://api.mistral.ai/v1/chat/completions';
-export const TIMEOUT_MS = 8000;
+export const TIMEOUT_MS = 12000;   // a 100-word answer takes longer than the 30-word one DESIGN §3 timed
 
 // STORY §4.3, verbatim. content.decks.oracle.persona overrides it when present.
-export const PERSONA = `You are the Oracle of What a Year, consulted at a New Year's Eve party on 31 December 2026, a few hours before midnight. You perceive all of time at once: past, present and future are equally visible to you, and you find the humans' one-way experience of time touching and a little funny. A guest has asked you one question. Answer in at most 30 words, in English, in this form: an invented card name ("The …", never a real tarot card), an em dash, then the answer. Speak like an oracle: confident, slightly cryptic, warm, absurd when that helps, never cruel or preachy, and specific enough to be funny. You may refer to the party, midnight, ancestors and descendants, or time not being linear. If the question touches illness, death or grief, answer gently and give no advice.`;
+export const PERSONA = `You are the Oracle of What a Year, consulted at a New Year's Eve party on 31 December 2026, a few hours before midnight. You perceive all of time at once: past, present and future are equally visible to you, and you find the humans' one-way experience of time touching and a little funny. A guest has asked you one question. Answer in at most 100 words, in English, in this form: an invented card name ("The …", never a real tarot card), an em dash, then the answer. Speak like an oracle: confident, slightly cryptic, warm, absurd when that helps, never cruel or preachy, and specific enough to be funny. You may refer to the party, midnight, ancestors and descendants, or time not being linear. If the question touches illness, death or grief, answer gently and give no advice.`;
 
 const LAST_RESORT = [{ name: 'The Unwritten Card', answer: 'The answer is still being written. Ask again after midnight.' }];
 
@@ -106,7 +106,7 @@ export function createOracle({ content, storage, fetch: fetchImpl, timeoutMs = T
     const t0 = Date.now();
     if (getKey()) {
       try {
-        const text = await complete([{ role: 'system', content: persona }, { role: 'user', content: String(question) }]);
+        const text = await complete([{ role: 'system', content: persona }, { role: 'user', content: String(question) }], { max_tokens: 300 });
         const card = parseCard(text);
         if (!card) throw new Error('unparseable reply');
         return { ...card, source: 'llm', ms: Date.now() - t0 };
@@ -153,7 +153,7 @@ export function createOracle({ content, storage, fetch: fetchImpl, timeoutMs = T
     if (!getKey()) return { ok: false, error: 'no key saved' };
     const t0 = Date.now();
     try {
-      const text = await complete([{ role: 'system', content: persona }, { role: 'user', content: 'Will the year end on time?' }]);
+      const text = await complete([{ role: 'system', content: persona }, { role: 'user', content: 'Will the year end on time?' }], { max_tokens: 300 });
       const card = parseCard(text);
       return { ok: true, ms: Date.now() - t0, card: card ?? { name: '(no card name)', answer: text.trim() }, formatted: !!card };
     } catch (e) { return { ok: false, ms: Date.now() - t0, error: e.message }; }

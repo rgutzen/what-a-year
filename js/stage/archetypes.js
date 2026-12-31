@@ -207,8 +207,9 @@ export const ARCHETYPES = {
   // echo, the card's back first shows a thumbnail of that round's slide, taken from the history.
   'oracle-card'(d, env) {
     const c = d.card || {}, thumb = d.echo ? env.thumb(d.echo) : '';
+    const words = String(c.answer || '').split(/\s+/).filter(Boolean).length, long = words > 32 ? (words > 70 ? ' long xl' : ' long') : '';
     return label(d) + `<div class="center"><div>${d.question ? `<div class="kicker">“${tx(d.question)}”</div>` : ''}`
-      + `<div class="cards"><div class="card${thumb ? ' echoed' : ''}${env.live ? '' : ' turned'}"><div class="in"><div class="back">${thumb ? `<div class="thumb">${thumb}</div><span>it has happened before</span>` : ''}</div>`
+      + `<div class="cards"><div class="card${long}${thumb ? ' echoed' : ''}${env.live ? '' : ' turned'}"><div class="in"><div class="back">${thumb ? `<div class="thumb">${thumb}</div><span>it has happened before</span>` : ''}</div>`
       + `<div class="face"><div class="art">${cardArt(c.name || 'The Unwritten Card')}</div><h3>${esc(c.name || '')}</h3><p>${tx(c.answer || '')}</p></div></div></div></div>`
       + mirror(d.question) + `</div></div>`;
   },

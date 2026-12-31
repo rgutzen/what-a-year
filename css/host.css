@@ -168,6 +168,13 @@ html, body { background: #07040d; }
 .card .face h3 { font: 700 26px var(--display); color: var(--ochre); }
 .card .face p { font: italic 21px/1.3 var(--display); margin-top: 12px; opacity: 0; animation: fadein 1s 3.2s forwards; }
 .card.echoed .face p { animation-delay: 4.6s; }
+/* oracle answers up to 100 words (user, 2026-12-31): a wide card, small art beside the name */
+.card.long { width: 760px; height: 500px; }
+.card.long .face { padding: 26px 36px; display: grid; grid-template-columns: 120px 1fr; grid-template-rows: auto 1fr; column-gap: 24px; align-items: start; }
+.card.long .face .art { width: 120px; height: 120px; margin: 0; grid-row: 1 / 3; }
+.card.long .face h3 { text-align: left; align-self: center; }
+.card.long .face p { text-align: left; font-size: 30px; line-height: 1.36; }
+.card.long.xl .face p { font-size: 26px; line-height: 1.34; }
 .axis { position: absolute; left: 140px; right: 140px; height: 2px; background: rgba(239,228,207,.4); }
 .axis.ghosted { opacity: .35; filter: blur(.6px); }
 .axis i { position: absolute; width: 14px; height: 14px; border-radius: 50%; translate: -50% -50%; top: 1px; }
