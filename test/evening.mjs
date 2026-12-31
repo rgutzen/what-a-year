@@ -138,7 +138,7 @@ try {
     // let the phones answer (at most 10 s per open input)
     if (st.open.some(o => o.n < o.need)) { try { await until(() => H(ids => ids.every(([id, need]) => Object.keys(window.WAY.state().answers[id] || {}).length >= need), st.open.map(o => [o.id, o.need])), { timeout: 10000, label: 'answers' }); } catch {} }
     if (st.heavy && st.items >= 3 && !skipped.has(st.id)) { skipped.add(st.id); await cond.page.evaluate(() => window.WAY.cmd('skip')); await sleep(300); }
-    if (SHOTS) { const n = String(s).padStart(3, '0'); await host.page.evaluate(() => window.WAY.stage.settled()).catch(() => {}); await sleep(2500); await host.page.screenshot({ path: `${SHOTS}/tv-${n}-${st.id}.png` }).catch(() => {}); await phones[3].page.screenshot({ path: `${SHOTS}/ph-${n}-${st.id}.png` }).catch(() => {}); }
+    if (SHOTS) { const n = String(s).padStart(3, '0'); await host.page.evaluate(() => window.WAY.stage.settled()).catch(() => {}); await sleep(2500); await host.page.screenshot({ path: `${SHOTS}/tv-${n}-${st.id}.png` }).catch(() => {}); await phones[3].page.screenshot({ path: `${SHOTS}/ph-${n}-${st.id}.png` }).catch(() => {}); await cond.page.screenshot({ path: `${SHOTS}/co-${n}-${st.id}.png`, fullPage: true }).catch(() => {}); }
     // review-3 #4: a "reveal" tap on the Prophecy's title card is too early: nothing is marked, no haunt fires
     if (st.id === 'prophecy' && !earlyTried) {
       earlyTried = true;
@@ -146,6 +146,7 @@ try {
       const e = await H(() => ({ n: window.WAY.timeline.history().filter(x => x.ev === 'reveal' && x.seg === 'prophecy').length, h2a: window.WAY.state().ghost.fired.includes('H2a'), rev: Object.keys(window.WAY.state().view.revealed || {}).filter(k => /prophecy/.test(k)).length, awards: Object.keys(window.WAY.state().awards || {}).filter(k => /prophecy/.test(k)).length }));
       check(e.n === 0 && !e.h2a && e.rev === 0 && e.awards === 0, 'an early reveal tap neither marks, nor fires H2a, nor scores', JSON.stringify(e));
     }
+    if (s % 3 === 2) await cond.page.evaluate(() => window.WAY.cmd('close-dialogs'));   // a real conductor closes the ghost's TV dialogs now and then
     await step('next', `step ${s} in ${st.id}`);
   }
   const tl = await H(() => ({ order: window.WAY.timeline.data.order, dropped: window.WAY.timeline.data.dropped, hist: window.WAY.timeline.history().filter(e => e.ev === 'op').map(e => `${e.op}:${e.by}:${JSON.stringify(e.result)}`) }));

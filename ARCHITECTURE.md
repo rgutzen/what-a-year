@@ -401,3 +401,29 @@ The test API in the pages:
   from sleep it reconnects at once.
 - **No `crypto.subtle`** (plain http on a LAN, or `k=none`): messages travel
   as plain JSON. This is in place, but only item 3e verifies it.
+
+## 13. Version 2 changes (2026-12-31, items 5a–5d; details in `../reports/5a.md`–`5c.md`)
+
+These amend the sections above; where they disagree, this section wins.
+
+- **§ 5 commands:** `close` closes the open answers (a round input stays open after its guide time until
+  then, or until `next`); `close-dialogs` (TV key `d`) closes the ghost's TV-only dialogs; `timer` takes
+  `{add}` seconds and works after the guide ran out.
+- **§ 6 ctx.ask:** round inputs are soft by default (guide ≥ 60 s, the input record carries `soft`); `strict:
+  true` keeps the old hard deadline (ghost offers, 30 s); `clock: false` shows no countdown (`noClock`; the minute
+  rounds).
+- **§ 4 broadcast `cond`:** adds `answered, total, missing, allIn, notes {seg, item}, scores, dialogs`, plus
+  `input` and `board`. An item's note travels only after its reveal. The conductor phone never joins and shows
+  no slide and no input.
+- **§ 8 stage:** `stage.progress({segments: [{id, label, title, state}], at})` (state `done | current | next |
+  dropped | replay`), drawn on every slide; archetype `scoreboard` (16 archetypes), shown as an extra step after
+  every segment that awarded days; `data.onPhone` shows the "answer on your phone" cue; `data.points`; a question
+  slide counts down only with `data.until`. Dialog placement is the stage's: "System" top right, the ghost's
+  dialogs in varied seeded places; `place: 'center'` for set pieces. The opening slide takes `qrWifi`, `wifiName`,
+  `wifiPass` (from ⚙, stored in this browser as `way:wifi`; stripped from the saved history).
+- **§ 9 timeline:** the awaited `exit` hook cap is 150 s (offer 30 s + room vote 60 s). The Year round plays its
+  opener, then two past-only votes, then a mix; categories never reach the slides; Never is on every item.
+- **§ 10 ghost:** `openDialogs()`, `closeDialogs()`; TV-only presences stay until closed, at most two at a time
+  (a third closes the oldest). Title after the reveal: `content.ghost.titles.named` ("ghost of 2026").
+- **§ 11 tests:** hooks `WAY.progress()` and `WAY.ghost`; `evening.mjs --shots=<dir>` writes a TV, a player and
+  a conductor frame per step.

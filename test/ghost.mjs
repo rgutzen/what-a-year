@@ -110,6 +110,11 @@ async function playItems(tl, ids, gap = 700) { for (const it of ids) { const run
   check(g.openDialogs().length === 1 && g.openDialogs()[0].text === h1a?.spec.text, 'v2 note 5: the ghost lists it as an open TV-only dialog (the conductor\'s "close ghost dialogs (n)")', JSON.stringify(g.openDialogs()));
   check(g.closeDialogs() === 1 && h1a?.closed && g.openDialogs().length === 0, 'v2 note 5: closeDialogs() closes it (the conductor button, the key d)');
   check(H.alerts.length === 0 && H.phoneDialogs.length === 0, 'presence: no offer, no conductor alert, no phone');
+  // 5d safety cap: at most two TV-only dialogs stay open; a third closes the oldest first.
+  for (const id of ['H3a', 'H5a', 'H8a']) { await g.fire(id); await sleep(80); }
+  const open3 = g.openDialogs().map(d => d.text), all3 = H.dialogs.filter(d => ['H3a', 'H5a', 'H8a'].map(i => content.haunts.find(x => x.id === i)?.dialog?.text).includes(d.spec.text));
+  check(open3.length === 2 && all3.length === 3 && all3[0].closed && !all3[1].closed && !all3[2].closed, 'cap: three TV-only dialogs leave the newest two open; the oldest closed', JSON.stringify(open3));
+  g.closeDialogs();
   H.state.players.p9 = { pid: 'p9', name: 'Late' };
   H.tl.signal('join', { pid: 'p9', count: 2 }); await sleep(50);
   check(H.phoneDialogs.some(i => i.to?.[0] === 'p9'), 'presence on one phone: H1b reaches the joining phone only');

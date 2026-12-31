@@ -120,6 +120,10 @@ export async function createGhost(api, opts = {}) {
   // dialogs', or the key d on the TV): no autoClose, no closeOnShow. A host reload loses them.
   const kept = new Set();
   const openKept = () => [...kept].filter(h => h && !h.closed);
+  // Safety cap (orchestrator, 5d): at most MAX_KEPT such dialogs stay open; a new one first closes the
+  // oldest, so a few missed closes never bury the question text (seen in the v2 evening screenshots).
+  const MAX_KEPT = 2;
+  function makeRoom() { const open = openKept(); while (open.length >= MAX_KEPT) { const h = open.shift(); try { h.close?.(); } catch {} kept.delete(h); } }
   function keep(handle) {
     if (!handle) return handle;
     kept.add(handle);
@@ -166,7 +170,7 @@ export async function createGhost(api, opts = {}) {
       if (h.where === 'phone') return;
     }
     const tvOnly = h.where === 'tv';
-    const handle = tvOnly ? keep(tvDialog({ ...spec, text: fill(spec.text, extra) }))
+    const handle = tvOnly ? (makeRoom(), keep(tvDialog({ ...spec, text: fill(spec.text, extra) })))
       : tvDialog({ ...spec, text: fill(spec.text, extra) }, { autoClose: SEC.presenceTv * 1000 * scale, closeOnShow: true });
     if (h.id === 'H5a' && handle?.flicker) { await sleep(1.5); handle.flicker(words.titles?.named || '2026', 200); }
   }
