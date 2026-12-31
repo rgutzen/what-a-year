@@ -66,7 +66,8 @@ export function createOracle({ content, storage, fetch: fetchImpl, timeoutMs = T
   const persona = content?.decks?.oracle?.persona && content.decks.oracle.persona.length > 40 && !content.decks.oracle.persona.startsWith('…')
     ? content.decks.oracle.persona : PERSONA;
   const used = new Set(), cache = new Map();
-  const getKey = () => { try { return (store?.getItem(KEY_STORAGE) || '').trim(); } catch { return ''; } };
+  const cleanKey = k => String(k || '').trim().replace(/^bearer\s+/i, '').replace(/^["'“”‘’]+|["'“”‘’]+$/g, '').trim();   // pasted with quotes or a Bearer prefix
+  const getKey = () => { try { return cleanKey(store?.getItem(KEY_STORAGE)); } catch { return ''; } };
   const getModel = () => { try { return model || store?.getItem(MODEL_STORAGE) || DEFAULT_MODEL; } catch { return model || DEFAULT_MODEL; } };
 
   // the seeded fallback: same seed → same card; a card already used is skipped until the deck is spent
@@ -91,7 +92,7 @@ export function createOracle({ content, storage, fetch: fetchImpl, timeoutMs = T
       const r = await doFetch(endpoint, { method: 'POST', signal: ac?.signal,
         headers: { 'content-type': 'application/json', accept: 'application/json', authorization: `Bearer ${key}` },
         body: JSON.stringify(body) });
-      if (!r.ok) throw new Error(`HTTP ${r.status}`);
+      if (!r.ok) { let why = ''; try { const j = await r.json(); why = j?.message || j?.detail || j?.error?.message || ''; if (typeof why !== 'string') why = JSON.stringify(why); } catch {} throw new Error(`HTTP ${r.status}${why ? ` (${String(why).slice(0, 120)})` : ''}`); }
       const data = await r.json();
       const text = data?.choices?.[0]?.message?.content;
       const out = Array.isArray(text) ? text.map(p => p.text ?? '').join('') : text;
